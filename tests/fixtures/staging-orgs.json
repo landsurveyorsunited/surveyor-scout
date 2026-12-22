@@ -1,0 +1,7 @@
+{
+  "_note": "STAGING FIXTURES ONLY. Loaded into an in-memory database by tests/org-onboarding.test.mjs. Never import these into the project database; they are not real firms.",
+  "companies": [
+    {"id": "stg-tx-1", "data": {"name": "Staging Lone Star Surveying (fixture)", "slug": "staging-lone-star-surveying", "address": {"street": "1 Test Way", "city": "Austin", "state": "TX", "zip": "78701"}, "phone": "512-000-0000", "services": ["Boundary Surveys"], "provenance": {"source": "staging-fixture"}}},
+    {"id": "stg-co-1", "data": {"name": "Staging Front Range Survey (fixture)", "slug": "staging-front-range-survey", "address": {"street": "2 Test Way", "city": "Denver", "state": "CO", "zip": "80202"}, "phone": "303-000-0000", "services": ["ALTA Surveys"], "provenance": {"source": "staging-fixture"}}, "owner": "rival"}
+  ]
+}

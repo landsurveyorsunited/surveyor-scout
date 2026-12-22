@@ -1,0 +1,21 @@
+{
+  "_note": "STAGING FIXTURES ONLY, used by tests/jobs-v2.test.mjs on an in-memory database. Not real firms; never load into the project database.",
+  "places": {
+    "houston|texas": [29.7604, -95.3698],
+    "austin|texas": [30.2672, -97.7431],
+    "charlotte|north carolina": [35.2271, -80.8431],
+    "rock hill|south carolina": [34.9249, -81.0251],
+    "greenville|south carolina": [34.8526, -82.394]
+  },
+  "companies": [
+    {"id": "stg-tx", "owner": "texowner", "data": {"name": "Staging Gulf Plains Surveying (fixture)", "slug": "staging-gulf-plains", "address": {"city": "Houston", "state": "TX"}}},
+    {"id": "stg-sc", "owner": "scowner", "data": {"name": "Staging Catawba Land Survey (fixture)", "slug": "staging-catawba", "address": {"city": "Rock Hill", "state": "SC"}}},
+    {"id": "stg-other", "owner": "otherowner", "data": {"name": "Staging Other Firm (fixture)", "slug": "staging-other", "address": {"city": "Austin", "state": "TX"}}}
+  ],
+  "offices": [
+    {"id": "off-tx-houston", "company": "stg-tx", "label": "Houston office", "city": "Houston", "state": "TX"},
+    {"id": "off-sc-rockhill", "company": "stg-sc", "label": "Rock Hill office", "city": "Rock Hill", "state": "SC"},
+    {"id": "off-sc-greenville", "company": "stg-sc", "label": "Greenville office", "city": "Greenville", "state": "SC"},
+    {"id": "off-other-austin", "company": "stg-other", "label": "Austin office", "city": "Austin", "state": "TX"}
+  ]
+}

@@ -1,0 +1,211 @@
+/* Resume pages: a real 8.5×11in sheet at 96dpi (816×1056px). One --accent per template. */
+
+.page {
+  --accent: #e8760a;
+  --ink: #1f2937;
+  --muted: #5b6472;
+  --rule: #e3e6ea;
+  --tint: color-mix(in srgb, var(--accent) 9%, #fff);
+  width: 816px;
+  min-height: 1056px;
+  background: #fff;
+  color: var(--ink);
+  font: 400 13.5px/1.45 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  text-align: left;
+  position: relative;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  overflow-wrap: anywhere;
+}
+.page, .page * { box-sizing: border-box; margin: 0; padding: 0; }
+.page ul, .page ol { list-style: none; }
+.page .body { padding: 34px 56px 48px; }
+.page h1 { font-size: 30px; line-height: 1.12; font-weight: 700; letter-spacing: -0.015em; }
+.page h3 { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.page .cred { font-weight: 500; }
+.page .ph { opacity: 0.35; }
+.page .contact { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+.page .contact > span { white-space: nowrap; }
+.page .contact .sep { margin: 0 7px; opacity: 0.6; }
+
+.page .sec { margin-top: 20px; }
+.page .sec:first-child { margin-top: 0; }
+.page .sec > h2 {
+  font-size: 11.5px; font-weight: 700; letter-spacing: 0.13em; text-transform: uppercase;
+  color: var(--accent); margin-bottom: 8px; break-after: avoid;
+}
+
+.page .row { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; }
+.page .dates { color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.page .org { color: var(--muted); }
+.page .note { color: var(--muted); font-size: 12.5px; font-style: italic; }
+.page .job, .page .edu { break-inside: avoid; }
+.page .job + .job { margin-top: 13px; }
+.page .edu + .edu { margin-top: 9px; }
+
+.page .bul li { position: relative; padding-left: 15px; margin-top: 3px; }
+.page .bul li::before {
+  content: ''; position: absolute; left: 3px; top: 0.6em;
+  width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
+}
+.page .certs li.hl { font-weight: 600; }
+.page .certs li.hl::before { border-radius: 1px; transform: rotate(45deg); width: 6px; height: 6px; left: 2px; top: 0.55em; }
+
+.page .kv + .kv { margin-top: 4px; }
+.page .kv b { font-weight: 600; }
+
+.page .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.page .tags li {
+  padding: 3px 10px; border-radius: 4px; font-size: 12.5px;
+  background: var(--tint); color: color-mix(in srgb, var(--accent) 70%, #111);
+}
+.page .tags li.hl { background: var(--accent); color: #fff; font-weight: 600; }
+
+.page table.proj { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.page table.proj th {
+  text-align: left; font-weight: 600; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted); border-bottom: 1.5px solid var(--accent); padding: 0 10px 5px 0;
+}
+.page table.proj td { padding: 5px 10px 5px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.page table.proj td:first-child { font-weight: 600; }
+.page table.proj tr { break-inside: avoid; }
+
+.page .pubs { counter-reset: pub; }
+.page .pubs li { counter-increment: pub; position: relative; padding-left: 26px; margin-top: 6px; font-size: 13px; }
+.page .pubs li::before { content: '[' counter(pub) ']'; position: absolute; left: 0; color: var(--accent); font-weight: 600; }
+
+.page .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 20px; }
+.page .cols2 > div > .sec:first-child { margin-top: 0; }
+
+/* ---------- Modern Professional ---------- */
+.t-modern .m-head { display: flex; gap: 28px; align-items: flex-start; padding: 48px 56px 0; }
+.t-modern .m-id { flex: 1; border-left: 5px solid var(--accent); padding-left: 18px; }
+.t-modern .m-title { color: var(--accent); font-size: 16px; font-weight: 600; margin-top: 4px; }
+.t-modern .m-lic { background: var(--accent); color: #fff; border-radius: 8px; padding: 14px 18px; min-width: 190px; }
+.t-modern .m-lic h2 { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 6px; opacity: 0.9; }
+.t-modern .m-lic .bul li { font-weight: 600; padding-left: 0; }
+.t-modern .m-lic .bul li::before { display: none; }
+.t-modern .sec > h2 { border-bottom: 1px solid var(--rule); padding-bottom: 4px; }
+
+/* ---------- Minimal Entry ---------- */
+.t-minimal { font-size: 13.5px; }
+.t-minimal .mn-head { text-align: center; padding: 56px 64px 8px; }
+.t-minimal .mn-head h1 { font-weight: 300; font-size: 36px; letter-spacing: 0; }
+.t-minimal .mn-title { color: var(--accent); font-size: 15px; margin-top: 6px; }
+.t-minimal .contact { margin-top: 10px; }
+.t-minimal .body { padding: 26px 72px 56px; }
+.t-minimal .sec { border-top: 1px solid var(--rule); padding-top: 14px; }
+.t-minimal .sec:first-child { border-top: 0; padding-top: 0; }
+.t-minimal .sec > h2 { font-weight: 600; letter-spacing: 0.1em; }
+
+/* ---------- Executive ---------- */
+.t-exec .x-band { background: #1c2533; color: #fff; padding: 46px 56px 30px; border-bottom: 5px solid var(--accent); }
+.t-exec h1 { font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; font-size: 34px; letter-spacing: 0; }
+.t-exec .x-title { color: var(--accent); font-size: 16px; font-weight: 600; margin-top: 4px; letter-spacing: 0.02em; }
+.t-exec .contact { color: #c7cdd6; }
+.t-exec .x-lic { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; font-weight: 600; }
+.t-exec .x-lic span { border: 1px solid color-mix(in srgb, var(--accent) 70%, #fff); color: #f3e6cc; border-radius: 3px; padding: 2px 8px; }
+.t-exec .x-cols { display: grid; grid-template-columns: 1fr 210px; gap: 36px; }
+.t-exec .x-side { border-left: 1px solid var(--rule); padding-left: 24px; font-size: 13px; }
+.t-exec .sec > h2 { color: #1c2533; }
+.t-exec .sec > h2::after { content: ''; display: block; width: 28px; height: 2px; background: var(--accent); margin-top: 5px; }
+
+/* ---------- Technical Showcase ---------- */
+.t-tech { display: grid; grid-template-columns: 250px 1fr; }
+.t-tech .tc-side { background: var(--tint); padding: 44px 26px 48px; font-size: 12.5px; }
+.t-tech .tc-mono {
+  width: 64px; height: 64px; border-radius: 50%; background: var(--accent); color: #fff;
+  display: grid; place-items: center; font-weight: 700; font-size: 22px; margin-bottom: 16px;
+}
+.t-tech .tc-side h1 { font-size: 24px; }
+.t-tech .tc-title { color: var(--accent); font-weight: 600; margin-top: 4px; font-size: 13.5px; }
+.t-tech .tc-side .sec { margin-top: 20px; }
+.t-tech .tc-side .sec:first-of-type { margin-top: 22px; }
+.t-tech .tc-contact div { margin-top: 2px; }
+.t-tech .tc-main { padding: 44px 44px 48px 36px; }
+.t-tech .tc-main .sec > h2 { border-bottom: 2px solid var(--accent); padding-bottom: 4px; color: var(--ink); }
+
+/* ---------- Timeline ---------- */
+.t-timeline .tl-head { text-align: center; padding: 50px 56px 6px; }
+.t-timeline .tl-title { color: var(--accent); font-size: 16px; margin-top: 4px; }
+.t-timeline .tl { position: relative; margin-left: 8px; padding-left: 24px; border-left: 3px solid var(--tint); }
+.t-timeline .tl > li { position: relative; }
+.t-timeline .tl > li + li { margin-top: 14px; }
+.t-timeline .tl-dot {
+  position: absolute; left: -33px; top: 2px; width: 15px; height: 15px; border-radius: 50%;
+  background: var(--accent); border: 3px solid #fff; box-shadow: 0 0 0 1px var(--accent);
+}
+.t-timeline .tl-dates { color: var(--accent); font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Creative Grid ---------- */
+.t-grid .g-top { display: grid; grid-template-columns: 1fr 210px; gap: 14px; padding: 40px 44px 0; }
+.t-grid .g-hero { background: var(--accent); color: #fff; border-radius: 10px; padding: 26px 28px; }
+.t-grid .g-hero h1 { font-size: 30px; text-transform: uppercase; letter-spacing: 0.02em; }
+.t-grid .g-title { font-size: 16px; opacity: 0.85; margin: 4px 0 12px; }
+.t-grid .g-hero p:last-child { font-size: 13px; line-height: 1.5; }
+.t-grid .g-contact { background: var(--tint); border-radius: 10px; padding: 20px; font-size: 12.5px; }
+.t-grid .g-contact h2 { font-size: 11px; letter-spacing: 0.13em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+.t-grid .g-contact div { margin-top: 3px; }
+.t-grid .body { padding: 22px 44px 48px; }
+.t-grid .g-box { background: #f7f7f9; border-radius: 10px; padding: 16px 18px; }
+.t-grid .tags li { background: #fff; border: 1px solid color-mix(in srgb, var(--accent) 30%, #fff); border-radius: 99px; }
+
+/* ---------- Academic ---------- */
+.t-academic { font-family: 'Source Serif 4', Georgia, serif; font-size: 14px; }
+.t-academic .ac-head { padding: 54px 64px 16px; border-bottom: 4px solid var(--accent); margin: 0 64px; padding-left: 0; padding-right: 0; }
+.t-academic h1 { font-size: 32px; font-weight: 600; letter-spacing: 0; }
+.t-academic .ac-title { color: var(--accent); font-size: 16px; margin-top: 4px; font-style: italic; }
+.t-academic .body { padding: 24px 64px 56px; }
+.t-academic .sec > h2 { font-family: 'Inter', system-ui, sans-serif; }
+.t-academic .dates, .t-academic .contact { font-family: 'Inter', system-ui, sans-serif; }
+
+/* ---------- Field Technician ---------- */
+.t-field .f-head { display: grid; grid-template-columns: 250px 1fr; gap: 28px; padding: 40px 48px 0; align-items: start; }
+.t-field .f-block { background: var(--accent); color: #fff; border-radius: 8px; padding: 24px 22px; }
+.t-field .f-block h1 { font-family: 'Oswald', 'Arial Narrow', sans-serif; font-weight: 600; text-transform: uppercase; font-size: 36px; line-height: 1.02; letter-spacing: 0.01em; }
+.t-field .f-block .cred { font-size: 20px; }
+.t-field .f-title { font-weight: 600; margin-top: 8px; }
+.t-field .f-contact { margin-top: 12px; font-size: 12.5px; opacity: 0.95; }
+.t-field .f-contact div { margin-top: 2px; }
+.t-field .f-intro { padding-top: 6px; }
+.t-field .body { padding: 22px 48px 48px; }
+.t-field .sec > h2 { color: var(--ink); display: flex; align-items: center; gap: 8px; }
+.t-field .sec > h2::before { content: ''; width: 10px; height: 10px; background: var(--accent); }
+
+/* ---------- Compact ---------- */
+.t-compact { font-size: 12.5px; line-height: 1.4; }
+.t-compact .c-band { background: var(--accent); color: #fff; display: flex; justify-content: space-between; gap: 24px; padding: 30px 44px; align-items: center; }
+.t-compact h1 { font-size: 27px; }
+.t-compact .c-title { opacity: 0.88; font-size: 14px; margin-top: 2px; }
+.t-compact .c-right { text-align: right; font-size: 12px; }
+.t-compact .c-lic { font-weight: 700; }
+.t-compact .c-cols { display: grid; grid-template-columns: 1fr 230px; gap: 30px; padding: 26px 44px 44px; }
+.t-compact .sec { margin-top: 16px; }
+.t-compact .sec > h2 { color: color-mix(in srgb, var(--accent) 80%, #000); border-bottom: 2px solid var(--accent); padding-bottom: 3px; }
+.t-compact h3 { font-size: 13px; }
+.t-compact .job + .job { margin-top: 10px; }
+
+/* ---------- Surveyor Scout additions ---------- */
+/* Tighter spacing ("Condensed" in Adapt). */
+.page.dense { font-size: 12.5px; line-height: 1.36; }
+.page.dense .sec { margin-top: 14px; }
+.page.dense .job + .job { margin-top: 9px; }
+.page.dense .body { padding-top: 24px; padding-bottom: 32px; }
+
+/* A page drawn at full size, then scaled to fit its box (gallery thumbnails, previews, profiles). */
+.rt-sheet { position: relative; overflow: hidden; background: #fff; }
+.rt-sheet > .rt-scale { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.rt-sheet .rt-break { position: absolute; left: 0; right: 0; border-top: 2px dashed #f59e0b; pointer-events: none; }
+.rt-sheet .rt-break span { position: absolute; right: 6px; top: 2px; font: 600 10px/1 Inter, sans-serif; color: #b45309; background: #fff7ed; padding: 2px 5px; border-radius: 3px; }
+
+/* ---------- print: only the chosen résumé ---------- */
+#resume-print-root { display: none; }
+@media print {
+  @page { size: letter; margin: 0.5in 0; }
+  @page :first { margin-top: 0; }
+  body.printing-resume { background: #fff !important; }
+  body.printing-resume > :not(#resume-print-root) { display: none !important; }
+  body.printing-resume #resume-print-root { display: block; }
+  #resume-print-root .page { width: 100%; min-height: 0; }
+  #resume-print-root .page .body, #resume-print-root .page .tc-main, #resume-print-root .page .tc-side { padding-bottom: 0; }
+}

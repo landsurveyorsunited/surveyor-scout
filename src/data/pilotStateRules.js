@@ -1,0 +1,127 @@
+// DRAFT source-register entries for the four pilot states (FL, TX, CA, AK).
+// Researched from each regulator's own site on 2026-12-19. Nothing here is live:
+// staff load a draft into the State rules editor (Admin), check every field
+// against the cited pages, fix what's wrong, and save it themselves. Saving
+// records the staff member as reviewer. Blank fields could not be confirmed.
+// Status mappings marked "judgment" in notes are a proposal, not regulator text.
+
+export const PILOT_DRAFT_REVIEWER = 'draft — needs staff review';
+
+export const PILOT_STATE_RULES = {
+  FL: {
+    ruleVersion: '2026.12-draft',
+    inspectedOn: '2026-12-19',
+    reviewer: PILOT_DRAFT_REVIEWER,
+    regulator: 'Florida Department of Agriculture and Consumer Services (FDACS) — Board of Professional Surveyors and Mappers',
+    rulesUrl: 'https://www.flrules.org/gateway/ChapterHome.asp?Chapter=5J-17',
+    firmLookupUrl: '',
+    individualLookupUrl: 'https://csapp.fdacs.gov/cspublicapp/businesssearch/businesssearch.aspx',
+    organizationFilingSource: 'FDACS surveyor and mapper business license (LB), Certificate of Authorization — application form FDACS-10054; Rule 5J-17.063 F.A.C.; Chapter 472 F.S.',
+    businessRegistryUrl: 'https://dos.fl.gov/sunbiz/search/',
+    bulkAccess: '',
+    statusMap: {},
+    notes: [
+      'DRAFT — needs staff review. Inspected 2026-12-19.',
+      'Confirmed on https://www.fdacs.gov/Business-Services/Professional-Surveyors-and-Mappers: the Board licenses and regulates professional surveyors and mappers (individuals and businesses); links to F.A.C. Chapter 5J-17 (https://www.flrules.org/gateway/ChapterHome.asp?Chapter=5J-17), F.S. Chapter 472, and "Search for a Surveyor/Mapper" (https://csapp.fdacs.gov/cspublicapp/businesssearch/businesssearch.aspx).',
+      'Confirmed on https://www.fdacs.gov/Business-Services/Professional-Surveyors-and-Mappers/Surveyor-Mapper-Licensing: a "surveying and mapping business" (sole proprietorship, partnership, corporation or other entity) needs the Surveyor and Mapper Business License, Certificate of Authorization (https://forms.fdacs.gov/10054.pdf); renewal categories listed there are active, inactive, delinquent and retired (fee schedule, not lookup wording).',
+      'Confirmed on flrules.org chapter page: Rule 5J-17.063 "Certificates of Authorization"; 5J-17.039 "Licensure, Inactive Status, Delinquent Status, Reactivation".',
+      'BLANK — firm lookup URL: the FDACS search tool did not respond from our network (timed out twice), so I could not confirm it returns LB business records. It probably does (same tool); confirm and copy the URL into Firm lookup if so.',
+      'BLANK — status wording: could not load the search tool, so the exact status strings it shows are unconfirmed. Candidates from the licensing page fee schedule: Active, Inactive, Delinquent, Retired. Check real results before adding mappings.',
+      'BLANK — bulk access: no licensee list/download found on FDACS pages. Ask FDACS about a public records request.',
+      'Business registry: Florida Division of Corporations (Sunbiz) search landing page https://dos.fl.gov/sunbiz/search/ (entity search at https://search.sunbiz.org/Inquiry/CorporationSearch/ByName) — found via search index; direct load was blocked by a bot check, so open it once to confirm.',
+    ].join('\n'),
+  },
+
+  TX: {
+    ruleVersion: '2026.12-draft',
+    inspectedOn: '2026-12-19',
+    reviewer: PILOT_DRAFT_REVIEWER,
+    regulator: 'Texas Board of Professional Engineers and Land Surveyors (TBPELS)',
+    rulesUrl: 'https://pels.texas.gov/downloads/lawrules.pdf',
+    firmLookupUrl: 'https://pels.texas.gov/roster/lsfirmsearch.html',
+    individualLookupUrl: 'https://pels.texas.gov/roster/rplssearch.html',
+    organizationFilingSource: 'TBPELS surveying firm registration (firm/business entities offering land surveying to the public must register with the Board and employ a full-time RPLS); renewed yearly',
+    businessRegistryUrl: 'https://www.sos.texas.gov/business/search-and-order-records',
+    bulkAccess: 'Daily CSV rosters: RPLS https://tbpedownloads.s3-us-west-2.amazonaws.com/rpls_roster.csv ; surveying firms https://tbpedownloads.s3-us-west-2.amazonaws.com/sur-firm_roster.csv',
+    statusMap: {
+      Registered: 'active',
+      Inactive: 'inactive',
+      Expired: 'expired',
+      Retired: 'inactive',
+      Deceased: 'inactive',
+      Closed: 'inactive',
+      Suspension: 'suspended',
+      Revocation: 'revoked',
+      'Govt Exclusion': 'unknown',
+    },
+    notes: [
+      'DRAFT — needs staff review. Inspected 2026-12-19.',
+      'Confirmed on https://pels.texas.gov/ : "Law & Board Rules" PDF at https://pels.texas.gov/downloads/lawrules.pdf (linked, not opened).',
+      'Confirmed on https://pels.texas.gov/roster/ls_rosters.html : RPLS roster search /roster/rplssearch.html, surveying firm search /roster/lsfirmsearch.html, CSV downloads (RPLS, LSLS, SIT, surveying firms); "Roster files are updated daily and available for download in CSV format." Individual addresses/phones/emails removed from rosters since 2023-09-01.',
+      'Confirmed on https://pels.texas.gov/surveying_firm.htm : "Firm/business entities that offers land surveying services to the public must register with the Board" and must employ an RPLS full-time.',
+      'Confirmed on rplssearch.html: "Only registrations in “Registered” status are valid for active RPLS practice." On lsfirmsearch.html: the online firm roster only lists firms in Registered status; "Only Firm registrations in a Registered status are valid for surveying practice."',
+      'Status wording taken from the CSV files themselves (downloaded 2026-12-19). rpls_roster.csv Status values: Registered, Inactive, Expired, Retired, Deceased, Closed, Suspension, Revocation. sur-firm_roster.csv Status values: Registered, Govt Exclusion (firm Rank column: Headquarters / Branch).',
+      'Mapping judgment (not regulator text): Closed, Retired, Deceased → inactive; "Govt Exclusion" → unknown (the Board pages show the label but do not explain it — confirm with TBPELS before relying on it).',
+      'Business registry: Texas Secretary of State "Search and Order Records" (https://www.sos.texas.gov/business/search-and-order-records) — searches run in SOSPortal (https://texas-sos.appiancloud.us/suite/sites/home-page), $1.00 per search (Gov. Code 405.018).',
+    ].join('\n'),
+  },
+
+  CA: {
+    ruleVersion: '2026.12-draft',
+    inspectedOn: '2026-12-19',
+    reviewer: PILOT_DRAFT_REVIEWER,
+    regulator: 'Board for Professional Engineers, Land Surveyors, and Geologists (BPELSG), California Department of Consumer Affairs',
+    rulesUrl: 'https://www.bpelsg.ca.gov/laws/pls_act_unannotated.pdf',
+    firmLookupUrl: '',
+    individualLookupUrl: 'https://search.dca.ca.gov/?BD=31',
+    organizationFilingSource: 'BPELSG Organization Record (OR) form — required of licensees offering land surveying through a business entity (B&P Code 8729); the Board does not license businesses; OR records not publicly searchable (staff request via BPELSG.Organization.Records@dca.ca.gov)',
+    businessRegistryUrl: 'https://bizfileonline.sos.ca.gov/search',
+    bulkAccess: '',
+    statusMap: {
+      Clear: 'active',
+      '150 Day TempLic': 'restricted',
+      Delinquent: 'expired',
+      Cancelled: 'expired',
+      Retired: 'inactive',
+      Deceased: 'inactive',
+      Denied: 'suspended',
+      Suspended: 'suspended',
+      Revoked: 'revoked',
+      'Voluntary Surrender': 'revoked',
+      'Surrender of License': 'revoked',
+    },
+    notes: [
+      'DRAFT — needs staff review. Inspected 2026-12-19.',
+      'Confirmed on https://www.bpelsg.ca.gov/laws/index.shtml : Professional Land Surveyors\' Act (B&P Code 8700-8805) https://www.bpelsg.ca.gov/laws/pls_act_unannotated.pdf ; Board Rules (16 CCR 400-476) https://www.bpelsg.ca.gov/laws/boardrules_unannotated.pdf .',
+      'Confirmed on https://www.bpelsg.ca.gov/consumers/lic_lookup.shtml : license search at https://search.dca.ca.gov/?BD=31 and these status definitions — Clear ("current and valid"; may still have complaints/discipline in history), Cancelled ("Delinquent… right to practice has expired"), Deceased, Delinquent (not renewed, no right to practice), Denied (denied/suspended under Family Code 17520 or Rev. & Tax. Code 19528; no right to practice), 150 Day TempLic ("may still practice"), Retired (may no longer practice), Revoked (discipline), Suspended (discipline, for a period), Voluntary Surrender/Surrender of License (discipline; right to practice ended).',
+      'Mapping judgment: 150 Day TempLic → restricted (temporary); Denied → suspended; Cancelled/Delinquent → expired; Retired/Deceased → inactive; Voluntary Surrender → revoked. The page lists "Voluntary Surrender/Surrender of License" as one heading; both spellings are mapped until staff see which one the search shows.',
+      'Confirmed on https://www.bpelsg.ca.gov/licensees/or_form_info.shtml : all licensees offering land surveying services through a business entity must file an Organization Record form; "the Board does not license businesses. Only the form needs to be kept on file." Since 2025-01-01 OR forms need proof of compliance with B&P 6738/8729 (business license, fictitious business name, Secretary of State filings, etc.). The page does not say OR records are public.',
+      'BLANK — firm lookup: California has no business license for surveying firms and no public OR search was found.',
+      'BLANK — bulk access: lic_lookup.shtml links "DCA Public Information – Licensee Lists" (http://www.dca.ca.gov/consumers/public_info/index.shtml), which says licensee data refreshes monthly per agency folder, but I could not confirm a BPELSG folder or file. Also historic PDFs: https://www.bpelsg.ca.gov/pubs/num_land.pdf (land surveyor licenses 1891 to 2000-05-20).',
+      'Business registry: California Secretary of State bizfile Online search https://bizfileonline.sos.ca.gov/search (free; basic search shows active entities only; LLPs and general partnerships not covered) — from SOS pages via search index.',
+    ].join('\n'),
+  },
+
+  AK: {
+    ruleVersion: '2026.12-draft',
+    inspectedOn: '2026-12-19',
+    reviewer: PILOT_DRAFT_REVIEWER,
+    regulator: 'Alaska State Board of Registration for Architects, Engineers, and Land Surveyors (AELS) — Division of Corporations, Business and Professional Licensing',
+    rulesUrl: 'https://www.commerce.alaska.gov/web/Portals/5/pub/aelsstatutesregs.pdf',
+    firmLookupUrl: '',
+    individualLookupUrl: 'https://www.commerce.alaska.gov/cbp/main/Search/Professional',
+    organizationFilingSource: 'AELS Certificate of Authorization (AS 08.48.241; 12 AAC 36.135) — corporations, LLCs, LLPs and LPs offering land surveying file an application, a certified resolution, and a written designation of registrants in responsible charge',
+    businessRegistryUrl: '',
+    bulkAccess: '',
+    statusMap: {},
+    notes: [
+      'DRAFT — needs staff review. Inspected 2026-12-19.',
+      'Confirmed by reading https://www.commerce.alaska.gov/web/Portals/5/pub/aelsstatutesregs.pdf ("Statutes and Regulations — Architects, Engineers, Land Surveyors, and Landscape Architects", June 2026, Rev. 6/23/2026): AS 08.48.241 requires a corporation, LLC, LLP or LP offering land surveying to file an application for a certificate of authorization, a certified resolution, and a written designation of registrants in responsible charge; 12 AAC 36.135 covers review of those applications; 12 AAC 36.115 retired status; the document also refers to active, inactive and lapsed registrations.',
+      'Alaska\'s commerce.alaska.gov HTML pages refused automated access (HTTP 403 / "enable JS") for every page tried, so the following came from the search index only and must be opened by staff: board page https://www.commerce.alaska.gov/web/cbpl/ProfessionalLicensing/BoardofArchitectsEngineersandLandSurveyors.aspx ; professional license search https://www.commerce.alaska.gov/cbp/main/Search/Professional (filters by program, license type, owner/entity name, city; "Current Only" option) ; list of licensees page https://commerce.alaska.gov/web/cbpl/ProfessionalLicensing/BoardofArchitectsEngineersandLandSurveyors/ListofLicensees ; FAQs https://commerce.alaska.gov/web/cbpl/ProfessionalLicensing/BoardofArchitectsEngineersandLandSurveyors/FAQs .',
+      'BLANK — firm lookup: not confirmed whether the professional license search returns certificates of authorization (likely, as a license type) — check and fill in.',
+      'BLANK — status wording: lookup results could not be loaded. The FAQ snippet in the search index suggests "Active", "Lapsed" and "Retired", with no inactive status for non-renewal — unconfirmed; check real results before adding mappings.',
+      'BLANK — business registry: the Division\'s corporations (entity) search URL could not be confirmed. Per the search index, entities first get a certificate of incorporation/organization/registration from the Corporations section of the same Division, and also need an Alaska business license.',
+      'BLANK — bulk access: possibly the "List of Licensees" page above; unconfirmed.',
+    ].join('\n'),
+  },
+};

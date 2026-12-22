@@ -1,0 +1,14 @@
+{
+  "_note": "STAGING FIXTURES ONLY for tests/org-branches.test.mjs (in-memory database). Not real firms or people.",
+  "companies": [
+    {"id": "stg-txorg", "owner": "txowner", "data": {"name": "Staging Lone Star Geomatics (fixture)", "slug": "staging-lone-star-geomatics", "address": {"city": "Houston", "state": "TX"}, "phone": "713-555-0100", "services": ["Boundary Surveys"]}},
+    {"id": "stg-old", "data": {"name": "Staging Lone Star Geomatics LLC (old listing, fixture)", "slug": "staging-lone-star-old", "address": {"city": "Houston", "state": "TX"}, "phone": "713-555-0100"}}
+  ],
+  "offices": [
+    {"id": "off-hou", "company": "stg-txorg", "label": "Houston branch", "street": "1 Main St", "city": "Houston", "state": "TX"},
+    {"id": "off-dal", "company": "stg-txorg", "label": "Dallas branch", "street": "2 Elm St", "city": "Dallas", "state": "TX"},
+    {"id": "off-dal-dup", "company": "stg-txorg", "label": "Dallas office (duplicate)", "street": "2 Elm St.", "city": "Dallas", "state": "TX"},
+    {"id": "off-old", "company": "stg-old", "label": "Old listing office", "street": "", "city": "Houston", "state": "TX"}
+  ],
+  "staff": ["recA", "recB", "quotes", "mod"]
+}

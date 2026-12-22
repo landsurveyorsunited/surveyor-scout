@@ -1,0 +1,9 @@
+name = "surveyor-scout-profiles"
+main = "profiles-worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+SITE_ORIGIN = "https://h7eggk0pal4mop14xi4q.c.websim.com"
+
+# Point your domain at this Worker, for example:
+# routes = [{ pattern = "surveyors.example.com", custom_domain = true }]

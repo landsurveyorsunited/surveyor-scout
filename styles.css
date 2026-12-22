@@ -1,0 +1,365 @@
+/* Custom scrollbar for a better dark mode aesthetic */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: #1F2937; }
+::-webkit-scrollbar-thumb { background: #4B5563; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #6B7280; }
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;  /* IE and Edge */
+    scrollbar-width: none;  /* Firefox */
+}
+
+.btn-gold-shimmer {
+    background: linear-gradient(110deg, #d4af37 8%, #f9e27d 18%, #d4af37 33%);
+    background-size: 200% 100%;
+    animation: shine 3s linear infinite;
+    color: black;
+    font-weight: bold;
+    box-shadow: 0 4px 15px rgba(212, 175, 55, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+/* Raised, polished gold button that presses down when clicked. */
+.btn-gold-3d {
+    background: linear-gradient(180deg, #fff1a8 0%, #f5d061 22%, #d4a72c 55%, #b8860b 85%, #9a6f08 100%);
+    color: #2b1d00;
+    border: 1px solid #8a6508;
+    text-shadow: 0 1px 0 rgba(255, 245, 200, 0.6);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.75),
+        inset 0 -2px 0 rgba(120, 80, 0, 0.45),
+        0 3px 0 #7a5806,
+        0 5px 10px rgba(0, 0, 0, 0.45);
+    transform: translateY(0);
+    transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+}
+.btn-gold-3d:hover { filter: brightness(1.08) saturate(1.1); }
+.btn-gold-3d:active {
+    transform: translateY(3px);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.5),
+        inset 0 -1px 0 rgba(120, 80, 0, 0.4),
+        0 0 0 #7a5806,
+        0 2px 4px rgba(0, 0, 0, 0.4);
+}
+@keyframes shine {
+    to {
+        background-position-x: -200%;
+    }
+}
+
+.banner-gold {
+    background: linear-gradient(135deg, #8a6d3b 0%, #d4af37 50%, #8a6d3b 100%);
+    background-size: 200% 200%;
+    animation: shimmer 5s ease infinite;
+    border-bottom: 2px solid #5d4a28;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+}
+
+.text-engraved {
+    color: #4a3a1a;
+    text-shadow: 1px 1px 1px rgba(255, 255, 255, 0.3), -1px -1px 1px rgba(0, 0, 0, 0.5);
+}
+
+.safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+body {
+    overflow-x: hidden;
+    width: 100%;
+    position: relative;
+}
+
+.scout-view-enter {
+    animation: scout-view-enter 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes scout-view-enter {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+}
+
+.scout-map-preview {
+    animation: scout-map-preview 170ms ease-out;
+}
+
+@keyframes scout-map-preview {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.scout-basemap-fade {
+    transition: opacity 180ms ease-out;
+}
+
+.surveyor-pin-icon {
+    display: grid;
+    place-items: center;
+}
+
+.surveyor-pin-dot {
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid #111827;
+    background: #f59e0b;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+    transition: transform 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out;
+}
+
+.surveyor-pin-icon.is-verified .surveyor-pin-dot {
+    background: #ff9900;
+}
+
+.surveyor-pin-icon.is-highlighted .surveyor-pin-dot {
+    transform: scale(1.375);
+    border-color: #ff9900;
+    background: #fff;
+}
+
+.reduced-motion :is(.scout-view-enter, .scout-map-preview, .scout-basemap-fade, .surveyor-pin-dot) {
+    animation: none;
+    transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .scout-view-enter, .scout-map-preview, .scout-basemap-fade, .surveyor-pin-dot {
+        animation: none;
+        transition: none;
+    }
+}
+
+/* ---------- Readability (applies everywhere) ---------- */
+/* The app is dark everywhere, so the faintest grey text is lifted to a readable contrast,
+   and the tiniest text sizes get a floor of 11px. `html` raises specificity over Tailwind's CDN styles. */
+html .text-gray-500 { color: #9ca3af; }
+html .placeholder-gray-500::placeholder { color: #9ca3af; }
+html .text-\[9px\], html .text-\[10px\] { font-size: 11px; }
+
+/* Sheet entrance. Fill mode `backwards` leaves no transform behind once it ends, so full-screen
+   dialogs opened from inside a sheet still cover the whole screen. */
+@keyframes scoutSheetIn { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+.scout-sheet-in { animation: scoutSheetIn 220ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { .scout-sheet-in { animation: none; } }
+
+/* ---------- Phones ---------- */
+@media (max-width: 767px) {
+    /* 16px fields stop iOS Safari zooming the page when a field is tapped. */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea { font-size: 16px !important; }
+    /* Text floor of 12px on small screens. */
+    html .text-\[9px\], html .text-\[10px\], html .text-\[11px\] { font-size: 12px; }
+    /* Floating corner buttons step aside while a list scrolls, and lift above the list peek strip over a map. */
+    .scout-fab, .passport-btn { transition: opacity 200ms ease, transform 200ms ease, translate 250ms ease; }
+    html.scout-scrolling :is(.scout-fab, .passport-btn) { opacity: 0; transform: translateY(16px); pointer-events: none; }
+    html.scout-peek :is(.scout-fab, .passport-btn) { translate: 0 -56px; }
+    html.scout-globe-band :is(.scout-fab, .passport-btn) { translate: 0 calc(60px - var(--globe-band-h, 0px)); }
+}
+
+/* ---------- High contrast mode (Settings → High contrast) ---------- */
+html.high-contrast { --hc-text: #ffffff; --hc-muted: #e5e7eb; --hc-border: #9ca3af; }
+html.high-contrast body { background: #000; }
+html.high-contrast :is(.text-gray-300, .text-gray-400, .text-gray-500, .text-gray-600) { color: var(--hc-muted) !important; }
+html.high-contrast :is(.text-white, h1, h2, h3, h4) { color: var(--hc-text) !important; }
+html.high-contrast :is(.border-gray-600, .border-gray-700, .border-gray-800, .border-white\/5, .border-white\/10, .border-white\/15) { border-color: var(--hc-border) !important; }
+html.high-contrast :is(.bg-brand-primary, .bg-brand-secondary, .bg-gray-800, .bg-gray-900) { background-color: #000 !important; }
+html.high-contrast :is(.bg-gray-800\/80, .bg-gray-900\/70, .bg-gray-800\/50, .bg-black\/40) { background-color: #0a0a0a !important; }
+html.high-contrast :is(input, select, textarea) { border-color: var(--hc-border) !important; color: #fff !important; }
+html.high-contrast :is(a, button):focus-visible,
+html.high-contrast :is(input, select, textarea):focus { outline: 3px solid #facc15 !important; outline-offset: 2px; }
+html.high-contrast .backdrop-blur-sm, html.high-contrast .backdrop-blur-md { backdrop-filter: none !important; }
+
+/* Visible keyboard focus for everyone */
+:is(a, button, [role="button"], [tabindex]):focus-visible { outline: 2px solid #f59e0b; outline-offset: 2px; }
+
+/* ---- Corner button (Admin → API keys → Corner button) ----
+   While the Passport button is shown, --corner-reserve lifts the corner widgets above it. */
+.corner-clear { margin-bottom: var(--corner-reserve, 0px); transition: margin-bottom 200ms ease; }
+.leaflet-bottom.leaflet-right { margin-bottom: var(--corner-reserve, 0px); }
+
+.passport-btn {
+    position: fixed;
+    z-index: 30; /* below panels, sheets and dialogs (z-40 and up) */
+    right: max(12px, env(safe-area-inset-right));
+    /* clear the mobile bottom navigation (h-16) and the home indicator */
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px 0 8px;
+    border-radius: 9999px;
+    background: linear-gradient(135deg, #0b3b4a 0%, #0e5a63 55%, #127a76 100%);
+    border: 1px solid rgba(125, 231, 222, 0.35);
+    color: #e6fffb;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    text-decoration: none;
+    transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+}
+.passport-btn:hover { transform: translateY(-1px); border-color: rgba(125, 231, 222, 0.7); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45); }
+.passport-btn:focus-visible { outline: 2px solid #7de7de; outline-offset: 2px; }
+.passport-btn svg { width: 20px; height: 20px; flex: none; }
+@media (min-width: 768px) {
+    .passport-btn { bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .passport-btn, .corner-clear { transition: none; }
+    .passport-btn:hover { transform: none; }
+}
+
+/* eBay item descriptions (sanitized HTML from the seller) */
+.ebay-desc { font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.ebay-desc img { max-width: 100%; height: auto; margin: 8px auto; display: block; }
+.ebay-desc table { max-width: 100%; border-collapse: collapse; display: block; overflow-x: auto; }
+.ebay-desc td, .ebay-desc th { padding: 4px 8px; vertical-align: top; }
+.ebay-desc h1, .ebay-desc h2, .ebay-desc h3 { font-weight: 800; margin: 12px 0 6px; font-size: 1.1em; }
+.ebay-desc p { margin: 6px 0; }
+.ebay-desc ul { list-style: disc; padding-left: 1.25rem; }
+.ebay-desc ol { list-style: decimal; padding-left: 1.25rem; }
+.ebay-desc a { color: #b45309; text-decoration: underline; }
+
+/* Gold text link (e.g. "Claim listing") */
+.link-gold {
+    font-weight: 800;
+    background: linear-gradient(180deg, #fff1a8 0%, #f5d061 35%, #d4a72c 70%, #b8860b 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6));
+}
+.link-gold:hover { text-decoration: underline; text-decoration-color: #d4af37; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6)) brightness(1.15); }
+
+/* ---------- Landing half globe ---------- */
+.half-globe {
+    background: radial-gradient(120% 90% at 50% 100%, #12305a 0%, #0b1220 55%, #111827 100%);
+    /* full device width; only the top edge fades, so content scrolling underneath melts away */
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
+            mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
+}
+.half-globe .maplibregl-canvas { outline: none; }
+.half-globe .maplibregl-ctrl-attrib { font-size: 10px; }
+.half-globe__css-dome {
+    position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 50%);
+    height: 156%; aspect-ratio: 1; border-radius: 9999px;
+    background: radial-gradient(circle at 45% 35%, #2f6db3 0%, #1b4a80 35%, #0e2a4d 70%, #081a33 100%);
+    box-shadow: 0 0 60px 12px rgba(96, 165, 250, 0.35);
+}
+.globe-pin { display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+.globe-pin__dot {
+    width: 14px; height: 14px; border-radius: 9999px; background: #ff9900; border: 2px solid #fff;
+    box-shadow: 0 0 0 0 rgba(255, 153, 0, 0.7); animation: globePulse 1.8s ease-out infinite;
+}
+.globe-pin__label {
+    order: -1; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding: 3px 10px; border-radius: 9999px; background: rgba(17, 24, 39, 0.9); border: 1px solid rgba(255, 153, 0, 0.6);
+    color: #fff; font-size: 12px; font-weight: 700;
+}
+.globe-pin--tentative .globe-pin__dot { background: transparent; border-style: dashed; animation: none; }
+.globe-pin--tentative .globe-pin__label { border-color: rgba(255, 255, 255, 0.3); color: #d1d5db; font-weight: 600; }
+@keyframes globePulse { to { box-shadow: 0 0 0 14px rgba(255, 153, 0, 0); } }
+@media (prefers-reduced-motion: reduce) { .globe-pin__dot { animation: none; } }
+
+/* ---------- Member card (account menu) ---------- */
+.gold-text {
+    background: linear-gradient(180deg, #fff3b0 0%, #f2cf5b 38%, #d4a72c 68%, #a77a0c 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.7));
+}
+.member-card {
+    position: relative;
+    overflow: hidden;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(212, 175, 55, 0.55);
+    background:
+        radial-gradient(120% 90% at 100% 0%, rgba(212, 175, 55, 0.16), transparent 55%),
+        linear-gradient(145deg, #16130b 0%, #0b0b0d 55%, #17120a 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 236, 170, 0.18), inset 0 0 0 3px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+/* Faint survey contour lines. */
+.member-card::before {
+    content: '';
+    position: absolute;
+    inset: -40%;
+    background: repeating-radial-gradient(circle at 78% 70%, transparent 0 13px, rgba(212, 175, 55, 0.09) 13px 14px);
+    pointer-events: none;
+}
+/* A slow sheen across the card. */
+.member-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 35%, rgba(255, 240, 190, 0.13) 48%, transparent 60%);
+    transform: translateX(-100%);
+    animation: member-sheen 6s ease-in-out infinite;
+    pointer-events: none;
+}
+@keyframes member-sheen { 0%, 55% { transform: translateX(-100%); } 85%, 100% { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .member-card::after { animation: none; display: none; } }
+.member-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px 2px 6px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: #2b1d00;
+    background: linear-gradient(180deg, #fff1a8 0%, #f5d061 30%, #d4a72c 70%, #a97c0a 100%);
+    border: 1px solid #8a6508;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 3px rgba(0, 0, 0, 0.5);
+    white-space: nowrap;
+}
+
+/* Marvin docked on desktop: the page makes room for his panel. */
+@media (min-width: 1024px) {
+  body.marvin-docked #root { padding-right: 420px; }
+}
+
+/* Landing: the split golden switch above the globe. The chosen half is solid gold. */
+.mode-split {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 9999px;
+  background: #0b1220;
+  border: 1.5px solid #d4af37;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(212, 175, 55, 0.15);
+}
+.mode-split button {
+  min-height: 42px;
+  padding: 0 1.1rem;
+  border-radius: 9999px;
+  font-weight: 800;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  color: rgba(243, 215, 122, 0.7);
+  background: transparent;
+  transition: background 0.15s, color 0.15s;
+}
+.mode-split button.is-on {
+  color: #111827;
+  background: linear-gradient(180deg, #f6dc85, #c9a227);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.mode-split button:not(.is-on):hover { color: #f3d77a; background: rgba(243, 215, 122, 0.08); }
+.mode-split button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 380px) { .mode-split button { padding: 0 0.75rem; font-size: 0.8rem; } }
+
+/* Header: the admin quick-access badge. */
+.admin-badge {
+  color: #111827;
+  background: linear-gradient(180deg, #f6dc85, #c9a227);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.admin-badge:hover { filter: brightness(1.06); }
+.admin-badge:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

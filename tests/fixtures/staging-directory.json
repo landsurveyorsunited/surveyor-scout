@@ -1,0 +1,180 @@
+{
+  "_note": "STAGING FIXTURES ONLY, used by tests/directory-quotes.test.mjs on an in-memory database. Not real firms or people.",
+  "zips": {
+    "85004": {
+      "place": "Phoenix",
+      "state": "AZ",
+      "lat": 33.4557,
+      "lng": -112.0686
+    },
+    "99501": {
+      "place": "Anchorage",
+      "state": "AK",
+      "lat": 61.2167,
+      "lng": -149.8761
+    }
+  },
+  "companies": [
+    {
+      "id": "stg-near",
+      "owner": "nearowner",
+      "data": {
+        "name": "Staging Downtown Phoenix Survey (fixture)",
+        "slug": "staging-downtown-phoenix",
+        "address": {
+          "street": "1 Central Ave",
+          "city": "Phoenix",
+          "state": "AZ"
+        },
+        "phone": "602-555-0101",
+        "services": [
+          "Boundary Surveys",
+          "ALTA Surveys"
+        ]
+      }
+    },
+    {
+      "id": "stg-serves",
+      "owner": "servesowner",
+      "data": {
+        "name": "Staging Valley Coverage Surveying (fixture)",
+        "slug": "staging-valley-coverage",
+        "address": {
+          "city": "Flagstaff",
+          "state": "AZ"
+        },
+        "phone": "928-555-0102",
+        "website": "https://valley.example.test",
+        "email": "office@valley.example.test",
+        "services": [
+          "Boundary Surveys",
+          "Elevation Certificates"
+        ],
+        "intake": {
+          "status": "accepting",
+          "leadTimeDays": 10,
+          "updatedAt": "__RECENT__"
+        },
+        "quotes": {
+          "enabled": true,
+          "intakeOwnerId": "servesowner"
+        }
+      }
+    },
+    {
+      "id": "stg-unknown",
+      "data": {
+        "name": "Staging No Coverage Listed (fixture)",
+        "slug": "staging-no-coverage",
+        "address": {
+          "city": "Phoenix",
+          "state": "AZ"
+        },
+        "location": {
+          "lat": 33.45,
+          "lng": -112.07
+        },
+        "services": []
+      }
+    },
+    {
+      "id": "stg-legacy",
+      "data": {
+        "name": "Staging Old Listing Text (fixture)",
+        "slug": "staging-old-listing",
+        "address": {
+          "city": "Mesa",
+          "state": "AZ"
+        },
+        "location": {
+          "lat": 33.41,
+          "lng": -111.83
+        },
+        "serviceArea": [
+          "Maricopa County, Arizona"
+        ],
+        "services": [
+          "Topographic"
+        ]
+      }
+    }
+  ],
+  "offices": [
+    {
+      "id": "off-near",
+      "company": "stg-near",
+      "label": "Phoenix office",
+      "city": "Phoenix",
+      "state": "AZ",
+      "lat": 33.4484,
+      "lng": -112.074
+    },
+    {
+      "id": "off-serves",
+      "company": "stg-serves",
+      "label": "Flagstaff office",
+      "city": "Flagstaff",
+      "state": "AZ",
+      "lat": 35.1983,
+      "lng": -111.6513
+    }
+  ],
+  "coverage": [
+    {
+      "company": "stg-near",
+      "kind": "county",
+      "state": "AZ",
+      "county": "Pima"
+    },
+    {
+      "company": "stg-serves",
+      "kind": "county",
+      "state": "AZ",
+      "county": "Maricopa"
+    },
+    {
+      "company": "stg-serves",
+      "kind": "county",
+      "state": "AZ",
+      "county": "Coconino"
+    }
+  ],
+  "credentials": [
+    {
+      "company": "stg-near",
+      "kind": "individual_license",
+      "jurisdiction": "AZ",
+      "identifier": "RLS 11111",
+      "status": "verified",
+      "daysAgo": 20
+    },
+    {
+      "company": "stg-serves",
+      "kind": "individual_license",
+      "jurisdiction": "AZ",
+      "identifier": "RLS 22222",
+      "status": "verified",
+      "daysAgo": 400
+    },
+    {
+      "company": "stg-serves",
+      "kind": "individual_license",
+      "jurisdiction": "AZ",
+      "identifier": "RLS 33333",
+      "status": "expired",
+      "daysAgo": 30
+    }
+  ],
+  "members": [
+    {
+      "company": "stg-serves",
+      "user": "servesmgr",
+      "role": "manager"
+    },
+    {
+      "company": "stg-serves",
+      "user": "servesrec",
+      "role": "recruiter"
+    }
+  ]
+}

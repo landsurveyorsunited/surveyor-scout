@@ -1,0 +1,17 @@
+{
+  "_note": "STAGING FIXTURES ONLY for tests/role-review.test.mjs (in-memory database). Invented test postings on example.test hosts; never load into the project database.",
+  "sources": [
+    {"id": "src-permitted", "name": "Staging Association Board", "terms": "permitted"},
+    {"id": "src-unknown", "name": "Staging Aggregator", "terms": null}
+  ],
+  "items": [
+    {"id": "fi-stg-publish-000000001", "source": "src-permitted", "title": "Survey Party Chief", "link": "https://board.example.test/jobs/1-ok", "company": "Staging Gulf Survey Co", "city": "Mobile", "state": "AL", "salary": "$28 - $34/hour", "text": "Lead a field crew. Apply on our site https://gulfsurvey.example.test/careers/party-chief"},
+    {"id": "fi-stg-noemployer-00002", "source": "src-permitted", "title": "Licensed PLS - Birmingham", "link": "https://board.example.test/jobs/2-ok", "company": "", "city": "Birmingham", "state": "AL", "salary": "", "text": "Email your resume."},
+    {"id": "fi-stg-duplicate-000003", "source": "src-unknown", "title": "Survey Party Chief", "link": "https://board.example.test/jobs/1-ok", "company": "Staging Gulf Survey Co", "city": "Mobile", "state": "AL", "salary": "", "text": "Reposted from the association board."},
+    {"id": "fi-stg-toclose-0000004", "source": "src-permitted", "title": "Survey Technician", "link": "https://board.example.test/jobs/4-ok", "company": "Staging Bay Mapping", "city": "Mobile", "state": "AL", "salary": "$3.7", "text": "CAD and field work."},
+    {"id": "fi-stg-tempfail-000005", "source": "src-permitted", "title": "Instrument Operator", "link": "https://board.example.test/jobs/5-down", "company": "Staging Coastal Layout", "city": "Daphne", "state": "AL", "salary": "", "text": "Robotic total station experience."},
+    {"id": "fi-stg-removed-0000006", "source": "src-permitted", "title": "Land Surveyor", "link": "https://board.example.test/jobs/6-gone410", "company": "Staging Delta Surveyors", "city": "Mobile", "state": "AL", "salary": "", "text": "PLS required."},
+    {"id": "fi-stg-deadline-000007", "source": "src-permitted", "title": "County Surveyor", "link": "https://board.example.test/jobs/7-ok", "company": "Staging County", "city": "", "state": "OR", "salary": "$99,061.31 - $125,009.44", "text": "This Job Posting closes at 11:59 p.m. on WEDNESDAY, NOVEMBER 4, 2026. Apply: https://hr.example.test/psc/recruit/ ... =Applicant"},
+    {"id": "fi-stg-offtopic-000008", "source": "src-permitted", "title": "Senior Director of Nursing", "link": "https://board.example.test/jobs/8-ok", "company": "Staging Care", "city": "", "state": "", "remote": true, "salary": "", "text": "Clinical leadership."}
+  ]
+}

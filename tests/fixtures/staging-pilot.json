@@ -1,0 +1,25 @@
+{
+  "_note": "STAGING FIXTURES AND ACCOUNTS ONLY for tests/pilot-journeys.test.mjs (in-memory database). Every id starts with stg-; none of this is production supply.",
+  "accounts": ["stg-fl-owner", "stg-fl-claimer", "stg-tx-owner", "stg-tx-rec-hou", "stg-tx-rec-dal", "stg-tx-quotes-hou", "stg-other-owner", "stg-seeker-clt", "stg-applicant", "stg-homeowner-phx", "stg-az-owner", "stg-az-quotes", "stg-sc-owner"],
+  "zips": {"85004": {"place": "Phoenix", "state": "AZ", "lat": 33.4557, "lng": -112.0686}, "99501": {"place": "Anchorage", "state": "AK", "lat": 61.2167, "lng": -149.8761}},
+  "places": {"houston|texas": [29.7604, -95.3698], "dallas|texas": [32.7767, -96.797], "charlotte|north carolina": [35.2271, -80.8431], "rock hill|south carolina": [34.9249, -81.0251], "sarasota|florida": [27.3364, -82.5307], "phoenix|arizona": [33.4484, -112.074]},
+  "companies": [
+    {"id": "stg-fl-unclaimed", "data": {"name": "Staging Gulf Breeze Surveying (fixture)", "slug": "staging-gulf-breeze", "address": {"city": "Sarasota", "state": "FL"}, "phone": "941-555-0199", "location": {"lat": 27.34, "lng": -82.53}}},
+    {"id": "stg-tx-org", "owner": "stg-tx-owner", "data": {"name": "Staging Two Branch Geomatics (fixture)", "slug": "staging-two-branch", "address": {"city": "Houston", "state": "TX"}, "phone": "713-555-0199"}},
+    {"id": "stg-other", "owner": "stg-other-owner", "data": {"name": "Staging Unrelated Firm (fixture)", "slug": "staging-unrelated", "address": {"city": "Austin", "state": "TX"}}},
+    {"id": "stg-sc", "owner": "stg-sc-owner", "data": {"name": "Staging Catawba Survey (fixture)", "slug": "staging-catawba-survey", "address": {"city": "Rock Hill", "state": "SC"}, "phone": "803-555-0199"}},
+    {"id": "stg-az-covers", "owner": "stg-az-owner", "data": {"name": "Staging Valley Fence Line Survey (fixture)", "slug": "staging-valley-fence", "address": {"city": "Flagstaff", "state": "AZ"}, "phone": "928-555-0199", "services": ["Boundary Surveys", "Fence staking"], "location": {"lat": 35.19, "lng": -111.65}}},
+    {"id": "stg-az-near", "data": {"name": "Staging Downtown Office No Coverage (fixture)", "slug": "staging-downtown-no-coverage", "address": {"city": "Phoenix", "state": "AZ"}, "phone": "602-555-0199", "location": {"lat": 33.45, "lng": -112.07}, "intake": {"status": "accepting", "updatedAt": "2026-08-01T00:00:00.000Z"}}}
+  ],
+  "offices": [
+    {"id": "stg-off-hou", "company": "stg-tx-org", "label": "Houston branch", "city": "Houston", "state": "TX"},
+    {"id": "stg-off-dal", "company": "stg-tx-org", "label": "Dallas branch", "city": "Dallas", "state": "TX"},
+    {"id": "stg-off-sc", "company": "stg-sc", "label": "Rock Hill office", "city": "Rock Hill", "state": "SC"},
+    {"id": "stg-off-az-flg", "company": "stg-az-covers", "label": "Flagstaff office", "city": "Flagstaff", "state": "AZ", "lat": 35.19, "lng": -111.65},
+    {"id": "stg-off-az-phx", "company": "stg-az-covers", "label": "Phoenix branch", "city": "Phoenix", "state": "AZ", "lat": 33.45, "lng": -112.07}
+  ],
+  "feeds": [
+    {"id": "stg-src-ok", "name": "Staging Association Board", "url": "https://feeds.example.test/ok.xml"},
+    {"id": "stg-src-down", "name": "Staging Flaky Board", "url": "https://feeds.example.test/down.xml"}
+  ]
+}
