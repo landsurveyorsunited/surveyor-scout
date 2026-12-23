@@ -1,0 +1,4 @@
+{"total": 3, "jobs": [
+  {"jobId": "j-1", "title": "Professional Land Surveyor (PLS)", "company": {"name": "Fixture Gulf Coast Geomatics"}, "loc": "Tampa, FL", "posted": "2026-12-20", "link": "https://go.fixture-api.test/r/j-1?src=ss", "snippet": "Boundary and ALTA surveys, sign plats, supervise GNSS crews."},
+  {"jobId": "j-2", "title": "Surveyor-in-Training", "company": {"name": "Fixture Lowcountry Surveying"}, "loc": "Charleston, SC", "posted": "2026-12-22", "link": "https://go.fixture-api.test/r/j-2", "snippet": "Topographic and boundary field and office work toward licensure."}
+]}

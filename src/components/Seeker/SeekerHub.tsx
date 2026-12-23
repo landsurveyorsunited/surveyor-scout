@@ -5,6 +5,7 @@ import { STATES } from '../../services/orgService.ts';
 import { jobsV2, ROLE_FAMILY_LABELS, SENIORITY_LABELS, WORK_STYLE_LABELS, TRAVEL_LABELS, PROJECT_LABELS, CRED_LABELS, STATE_CREDS, REASON_TEXT, type Reason } from '../../services/jobsV2.ts';
 import { Field, Notice, StatusChip, LoadingBlock, btnPrimary, btnSecondary, btnDanger, inputCls, fmtDate } from '../Org/ui.tsx';
 import { JobResult } from '../Jobs/JobFinder.tsx';
+import { recordPartnerClick } from '../../services/affiliateService.ts';
 
 const TABS = [['recommended', 'Recommended'], ['saved', 'Saved jobs'], ['searches', 'Searches & alerts'], ['applications', 'Applications'], ['preferences', 'Preferences']] as const;
 type Tab = typeof TABS[number][0];
@@ -111,9 +112,12 @@ const SavedJobs: React.FC = () => {
       {data!.saved.map((s) => (
         <div key={s.jobId} className="p-3 rounded-xl bg-gray-900/60 border border-gray-700 flex flex-wrap items-center gap-3">
           <div className="flex-1 min-w-0">
-            {s.job ? <Link to={`/jobs?job=${encodeURIComponent(s.job.slug || s.jobId)}`} className="font-bold text-white hover:underline">{s.job.title}</Link> : <span className="font-bold text-gray-400">Removed job</span>}
-            <p className="text-xs text-gray-400">{s.job?.companyName} · {s.job?.location} · saved {fmtDate(s.savedAt)} {s.job && !s.job.open && <StatusChip tone="bad">No longer open</StatusChip>}</p>
+            {s.job?.partner ? <span className="font-bold text-white">{s.job.title}</span>
+              : s.job ? <Link to={`/jobs?job=${encodeURIComponent(s.job.slug || s.jobId)}`} className="font-bold text-white hover:underline">{s.job.title}</Link> : <span className="font-bold text-gray-400">Removed job</span>}
+            <p className="text-xs text-gray-400">{s.job?.companyName} · {s.job?.location}{s.job?.partner ? ` · via ${s.job.providerName}` : ''} · saved {fmtDate(s.savedAt)} {s.job && !s.job.open && <StatusChip tone="bad">{s.job.partner ? 'No longer available' : 'No longer open'}</StatusChip>}</p>
             {s.job?.imported && s.job.applyUrl && <a href={s.job.applyUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-amber-200 underline">Apply on the original site ↗</a>}
+            {s.job?.partner && s.job.open && s.job.applyUrl && <p className="text-xs"><a href={s.job.applyUrl} target="_blank" rel="noopener noreferrer sponsored" onClick={() => recordPartnerClick(s.jobId)} className="text-amber-200 underline">Apply on partner site ↗</a> <span className="text-gray-400">{s.job.disclosure}</span></p>}
+            {s.job?.partner && !s.job.open && <Link to={s.job.searchUrl} className="text-xs text-brand-accent underline">Search for similar jobs</Link>}
           </div>
           <label className="text-xs text-gray-400">Status
             <select className={`${inputCls} mt-1`} value={s.status} onChange={(e) => update(s.jobId, e.target.value)}>{Object.entries(SAVED_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>

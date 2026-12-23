@@ -1,6 +1,7 @@
 import { JobFinder } from './Jobs/JobFinder.tsx';
 import { relocationBadge } from '../services/jobsV2.ts';
 import { JobBoardNotice } from './Jobs/JobBoardNotice.tsx';
+import { BoardBackfill } from './Jobs/PartnerJobs.tsx';
 import { scoutShareLink } from '../utils/scoutRoutes.ts';
 import i18n from '../i18n.ts';
 import React, { useState, useRef } from 'react';
@@ -636,6 +637,8 @@ export const JobList: React.FC<JobListProps> = (props) => {
         <JobFinder onActiveChange={setFinderActive} />
         {finderActive ? null : props.jobs.length === 0 ? (
           <>
+            {/* Partner backfill only matches keywords, so it stays out when other filters are set. */}
+            {!props.isOffline && <BoardBackfill searchTerm={props.searchTerm} directCount={0} disabled={activeFilterCount > 0} />}
             <div data-scout-card className="text-center py-8 px-4 bg-gray-900/50 border border-dashed border-gray-700 rounded-xl">
               <JobBoardNotice filtered={!!props.searchTerm || activeFilterCount > 0} />
               <div className="mt-3 flex flex-wrap justify-center gap-2">
@@ -692,21 +695,25 @@ export const JobList: React.FC<JobListProps> = (props) => {
             )}
           </>
         ) : (
-          props.jobs.map((job) => (
-            <JobCard
-              key={job.id}
-              job={job}
-              onSelect={() => props.onJobSelect(job)}
-              onApply={props.onApply}
-              onViewCompany={props.onViewCompany}
-              trackedStatus={trackedAppsMap.get(job.id)}
-              sortBy={props.sortBy}
-              isHovered={job.id === props.hoveredJobId}
-              onHover={props.onJobHover}
-              onUpdateStatus={props.onUpdateStatus}
-              onUntrack={props.onUntrack}
-            />
-          ))
+          <>
+            {props.jobs.map((job) => (
+              <JobCard
+                key={job.id}
+                job={job}
+                onSelect={() => props.onJobSelect(job)}
+                onApply={props.onApply}
+                onViewCompany={props.onViewCompany}
+                trackedStatus={trackedAppsMap.get(job.id)}
+                sortBy={props.sortBy}
+                isHovered={job.id === props.hoveredJobId}
+                onHover={props.onJobHover}
+                onUpdateStatus={props.onUpdateStatus}
+                onUntrack={props.onUntrack}
+              />
+            ))}
+            {/* Direct employer jobs first; partner listings only fill a thin result. */}
+            {!props.isOffline && <BoardBackfill searchTerm={props.searchTerm} directCount={props.jobs.length} disabled={activeFilterCount > 0} />}
+          </>
         )}
       </div>
     </div>

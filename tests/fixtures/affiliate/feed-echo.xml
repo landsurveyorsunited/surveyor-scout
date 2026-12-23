@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed><link rel="self" href="https://feeds.fixture-feed.test/echo?token=__TOKEN__"/>
+<jobs><job><id>e-1</id><title>Party Chief</title><company>Fixture Echo Surveys</company><location>Orlando, FL</location><date>2026-12-20</date>
+<url>https://track.fixture-feed.test/c/e-1</url><description>Boundary and topographic crew lead.</description></job></jobs></feed>

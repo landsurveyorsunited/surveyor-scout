@@ -1,0 +1,3 @@
+<?xml version="1.0"?>
+<!DOCTYPE jobs [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
+<jobs><job><id>1</id><title>&xxe;</title><url>https://track.fixture-feed.test/c/1</url></job></jobs>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<source>
+  <publisher>Fixture XML feed</publisher>
+  <jobs>
+    <job><id>x-1</id><title>Professional Land Surveyor (PLS)</title><company>Fixture Gulf Coast Geomatics LLC</company><city>Tampa</city><state>FL</state>
+      <date>2026-12-20T00:00:00Z</date><url>https://track.fixture-feed.test/c/x-1?pid=ss</url><requisition_id>R-100</requisition_id>
+      <description><![CDATA[<p>Lead <b>boundary</b> &amp; ALTA/NSPS surveys. Sign plats and supervise two field crews running GNSS and total stations across Hillsborough County.</p>]]></description></job>
+    <job><id>x-2</id><title>Party Chief</title><company>Staging Gulf Plains Surveying (fixture)</company><city>Houston</city><state>TX</state>
+      <date>2026-12-21T00:00:00Z</date><url>https://track.fixture-feed.test/c/x-2</url><description>Lead a two-person field crew on boundary and construction staking.</description></job>
+  </jobs>
+</source>

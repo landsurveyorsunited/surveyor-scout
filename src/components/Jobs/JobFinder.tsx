@@ -4,6 +4,8 @@ import { ApiError } from '../../services/api.ts';
 import { session } from '../../services/session.ts';
 import { jobsV2, ROLE_FAMILY_LABELS, WORK_STYLE_LABELS, TRAVEL_LABELS, SENIORITY_LABELS, PROJECT_LABELS, payText, travelText, relocationBadge, type SearchQuery } from '../../services/jobsV2.ts';
 import { Notice, btnPrimary, btnSecondary, inputCls } from '../Org/ui.tsx';
+import { PartnerGroup } from './PartnerJobs.tsx';
+import type { PartnerJob } from '../../services/affiliateService.ts';
 
 const empty: SearchQuery = { q: '', near: '', radius: 50, minPay: '', payType: 'hourly', maxTravel: '', workStyle: '', roleFamily: '', source: '', seniority: '', payBasis: '', noOvernight: '', projectType: '', skill: '', noLicenseAtStart: '', relocation: '' };
 const KEYS = Object.keys(empty) as (keyof SearchQuery)[];
@@ -30,7 +32,8 @@ export const JobFinder: React.FC<{ onActiveChange: (active: boolean) => void }> 
     for (const k of KEYS) { const v = (q as any)[k]; if (v !== '' && v !== undefined && v !== null && !(k === 'radius' && !q.near) && !(k === 'payType' && !q.minPay)) p.set(k, String(v)); else p.delete(k); }
     navigate(`/jobs?${p.toString()}`, { replace: true });
   };
-  const [state, setState] = useState<{ status: 'idle' | 'loading' | 'error' | 'done'; jobs: any[]; error?: string; field?: string; origin?: string | null }>({ status: 'idle', jobs: [] });
+  const [state, setState] = useState<{ status: 'idle' | 'loading' | 'error' | 'done'; jobs: any[]; error?: string; field?: string; origin?: string | null; partners?: PartnerJob[]; partnerNext?: number | null; partnerLabel?: string }>({ status: 'idle', jobs: [] });
+  const [moreBusy, setMoreBusy] = useState(false);
   const [saved, setSaved] = useState<'no' | 'saving' | 'yes'>('no');
   const set = (k: keyof SearchQuery) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setQuery({ ...query, [k]: e.target.value });
   const submit = async (e?: React.FormEvent, q: SearchQuery = query) => {
@@ -38,11 +41,21 @@ export const JobFinder: React.FC<{ onActiveChange: (active: boolean) => void }> 
     setState((s) => ({ ...s, status: 'loading' })); setSaved('no'); onActiveChange(true); writeUrl(q);
     try {
       const r = await jobsV2.search({ ...q, radius: q.near ? q.radius : '' });
-      setState({ status: 'done', jobs: r.jobs, origin: r.origin?.label || null });
+      setState({ status: 'done', jobs: r.jobs, origin: r.origin?.label || null, partners: r.partnerJobs || [], partnerNext: r.partnerNext ?? null, partnerLabel: r.partnerLabel });
     } catch (err: any) {
       setState({ status: 'error', jobs: [], error: err.message, field: err instanceof ApiError ? err.details?.field : undefined });
     }
   };
+  // Next page of partner listings for the same search (stable order on the server, no repeats).
+  const morePartners = async () => {
+    setMoreBusy(true);
+    try {
+      const r = await jobsV2.search({ ...query, radius: query.near ? query.radius : '', partnerOffset: state.partnerNext } as any);
+      setState((s) => ({ ...s, partners: [...(s.partners || []), ...(r.partnerJobs || []).filter((j) => !(s.partners || []).some((k) => k.id === j.id))], partnerNext: r.partnerNext ?? null }));
+    } catch { /* keep what is shown */ } finally { setMoreBusy(false); }
+  };
+  const partnerGroup = state.status === 'done' && state.partners?.length
+    ? <PartnerGroup jobs={state.partners} label={state.partnerLabel} onMore={state.partnerNext != null ? morePartners : null} loadingMore={moreBusy} /> : null;
   const clear = () => { setQuery(empty); setState({ status: 'idle', jobs: [] }); onActiveChange(false); writeUrl(empty); };
   // Opening a shared link runs its search.
   React.useEffect(() => { if (fromUrl(urlSearch)) submit(); }, []);
@@ -107,6 +120,7 @@ export const JobFinder: React.FC<{ onActiveChange: (active: boolean) => void }> 
           {state.status === 'loading' && [0, 1, 2].map((i) => <div key={i} className="h-24 rounded-xl bg-gray-800/70 animate-pulse" />)}
           {state.status === 'error' && <Notice tone="error">{state.error} {state.field !== 'near' && <button className="underline font-bold" onClick={() => submit()}>Try again</button>}</Notice>}
           {state.status === 'done' && state.error && <Notice tone="warn">{state.error}</Notice>}
+          {!state.jobs.length && partnerGroup}
           {state.status === 'done' && !state.jobs.length && (
             <div className="p-4 rounded-xl border border-dashed border-gray-700 text-sm text-gray-300">
               <p className="font-bold text-white">No open roles match{state.origin ? ` within ${query.radius} mi of ${state.origin}` : ''}.</p>
@@ -120,6 +134,7 @@ export const JobFinder: React.FC<{ onActiveChange: (active: boolean) => void }> 
           )}
           {state.status === 'done' && state.jobs.length > 0 && <p className="text-xs text-gray-400">{state.jobs.length} open role{state.jobs.length > 1 ? 's' : ''}{state.origin ? ` near ${state.origin}` : ''}</p>}
           {state.status === 'done' && state.jobs.map((j) => <JobResult key={j.id} job={j} />)}
+          {state.jobs.length > 0 && partnerGroup}
         </div>
       )}
     </section>

@@ -115,7 +115,7 @@ test('template headers round-trip: every tab and column reads back with no unkno
 
 test('enum lists match the server contract', () => {
   const src = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
-  const m = /const DIR_ENUM = (\{[\s\S]*?\n\});/.exec(src);
+  const m = /const DIR_ENUM ?= ?(\{[\s\S]*?\n\});/.exec(src);
   assert.ok(m, 'DIR_ENUM found in server.js');
   assert.deepEqual(new Function(`return ${m[1]}`)(), SHEET_ENUMS);
   assert.deepEqual(SHEET_STATES, DIR_STATES);

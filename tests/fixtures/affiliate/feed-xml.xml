@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<source>
+  <publisher>Fixture XML feed</publisher>
+  <jobs>
+    <job><id>x-1</id><title>Professional Land Surveyor (PLS)</title><company>Fixture Gulf Coast Geomatics LLC</company><city>Tampa</city><state>FL</state>
+      <date>2026-12-20T00:00:00Z</date><url>https://track.fixture-feed.test/c/x-1?pid=ss</url><requisition_id>R-100</requisition_id>
+      <description><![CDATA[<p>Lead <b>boundary</b> &amp; ALTA/NSPS surveys. Sign plats and supervise two field crews running GNSS and total stations across Hillsborough County.</p>]]></description></job>
+    <job><id>x-2</id><title>Party Chief</title><company>Staging Gulf Plains Surveying (fixture)</company><city>Houston</city><state>TX</state>
+      <date>2026-12-21T00:00:00Z</date><url>https://track.fixture-feed.test/c/x-2</url><description>Lead a two-person field crew on boundary and construction staking.</description></job>
+    <job><id>x-3</id><title>Quantity Surveyor</title><company>Fixture Builders</company><location>Atlanta, GA</location><date>2026-12-19</date>
+      <url>https://track.fixture-feed.test/c/x-3</url><description>Cost estimates and bills of quantities for commercial construction.</description></job>
+    <job><id>x-4</id><title>Survey Technician</title><company>Fixture Piedmont Land Surveys</company><location>Charlotte, North Carolina 28202</location><date>2026-12-18</date>
+      <url>https://track.fixture-feed.test/c/x-4</url><description>Run a total station and RTK GNSS on boundary and topographic surveys; draft plats in Civil 3D.</description></job>
+    <job><id>x-5</id><title>Survey Technician</title><company>Fixture Opinion Panels</company><location>Raleigh, NC</location><date>2026-12-18</date>
+      <url>https://track.fixture-feed.test/c/x-5</url><description>Call customers and record answers to satisfaction survey questionnaires for market research clients.</description></job>
+    <job><id>x-6</id><title>GIS Analyst</title><company>Fixture County Mapping</company><location>Columbia, SC</location><date>2026-12-17</date>
+      <url>https://track.fixture-feed.test/c/x-6</url><description>Maintain parcel layers and utility GIS data.</description></job>
+    <job><id>x-7</id><title>Instrument Operator</title><company>Fixture Rockies Survey</company><location>Denver, CO</location><date>2026-12-17</date>
+      <url>https://track.fixture-feed.test/c/x-7</url><description>Total station work on construction staking.</description></job>
+    <job><id>x-8</id><title>Survey Crew Chief</title><company>Fixture Statewide Surveying</company><location>Florida</location><date>2026-12-16</date>
+      <url>https://track.fixture-feed.test/c/x-8</url><description>Crew chief for right-of-way and topographic surveys statewide.</description></job>
+    <job><id>x-9</id><title>Rod Person</title><company>Fixture Missing Link</company><location>Austin, TX</location><date>2026-12-16</date><url></url><description>Field help.</description></job>
+    <job><id>x-10</id><title>Survey CAD Technician</title><company>Fixture Old Posting</company><location>Savannah, GA</location><date>2026-10-01</date>
+      <expiration_date>2026-11-01</expiration_date><url>https://track.fixture-feed.test/c/x-10</url><description>Draft boundary plats.</description></job>
+  </jobs>
+</source>

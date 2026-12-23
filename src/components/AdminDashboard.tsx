@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Inbox, Flag, Building2, Users, Rss, UserPlus, TrendingUp, History, KeyRound, ShoppingBag, Tag, ShieldCheck, ListChecks, Gauge, MapPinned, Handshake, Bot, Github } from 'lucide-react';
+import { Inbox, Flag, Building2, Users, Rss, UserPlus, TrendingUp, History, KeyRound, ShoppingBag, Tag, ShieldCheck, ListChecks, Gauge, MapPinned, Handshake, Bot, Github, Link2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { adminService, AdminCounts } from '../services/adminService.ts';
 
@@ -23,6 +23,7 @@ const PartnerAppsPanel = lazy(() => import('./Admin/PartnerAppsPanel.tsx').then(
 const ActivityPanel = lazy(() => import('./Admin/ActivityPanel.tsx').then(m => ({ default: m.ActivityPanel })));
 const MarvinPanel = lazy(() => import('./Admin/MarvinPanel.tsx').then(m => ({ default: m.MarvinPanel })));
 const GithubPanel = lazy(() => import('./Admin/GithubPanel.tsx').then(m => ({ default: m.GithubPanel })));
+const AffiliatePanel = lazy(() => import('./Admin/AffiliatePanel.tsx').then(m => ({ default: m.AffiliatePanel })));
 
 export interface ConfirmConfig {
     title: string;
@@ -52,6 +53,7 @@ const TABS = [
     { id: 'pilot', label: 'Pilot', icon: Gauge },
     { id: 'roles', label: 'Role review', icon: ListChecks },
     { id: 'imports', label: 'Job imports', icon: Rss },
+    { id: 'affiliates', label: 'Affiliate connections', icon: Link2 },
     { id: 'members', label: 'Member seed', icon: UserPlus },
     { id: 'directory', label: 'Directory import', icon: MapPinned },
     { id: 'usage', label: 'Usage', icon: TrendingUp },
@@ -193,6 +195,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ tab, onDataChange }) =>
             case 'firms': return <CompaniesPanel onDataChange={changed} confirmAction={setConfirmConfig} />;
             case 'users': return <UsersPanel onDataChange={changed} confirmAction={setConfirmConfig} />;
             case 'imports': return <ImportsPanel confirmAction={setConfirmConfig} onDataChange={changed} />;
+            case 'affiliates': return <AffiliatePanel confirmAction={setConfirmConfig} />;
             case 'members': return <MemberSeedPanel confirmAction={setConfirmConfig} onDataChange={changed} />;
             case 'directory': return <DirectoryImportPanel confirmAction={setConfirmConfig} onDataChange={changed} />;
             case 'usage': return <UsagePanel />;

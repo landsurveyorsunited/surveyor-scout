@@ -1,5 +1,6 @@
 /** Structured jobs, search, seeker tools and recommendations (server.js jobs v2). */
 import { api } from './api.ts';
+import type { PartnerJob } from './affiliateService.ts';
 
 export const ROLE_FAMILY_LABELS: Record<string, string> = {
   party_chief: 'Party chief', instrument_operator: 'Instrument operator', rod_chain: 'Rod / chain person', survey_technician: 'Survey technician',
@@ -47,7 +48,7 @@ export interface SearchQuery { q?: string; near?: string; radius?: number | ''; 
 const qs = (o: Record<string, any>) => Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
 
 export const jobsV2 = {
-  search: (query: SearchQuery) => api<{ jobs: any[]; total: number; origin: { label: string } | null }>(`/api/jobs/search?${qs(query as any)}`),
+  search: (query: SearchQuery & { partnerOffset?: number | null }) => api<{ jobs: any[]; total: number; origin: { label: string } | null; partnerJobs?: PartnerJob[]; partnerNext?: number | null; partnerLabel?: string }>(`/api/jobs/search?${qs(query as any)}`),
   orgJobs: (firmId: string) => api<{ jobs: any[] }>(`/api/org/${encodeURIComponent(firmId)}/jobs`),
   create: (firmId: string, body: any) => api<{ job: any; problems: string[] }>(`/api/org/${encodeURIComponent(firmId)}/jobs`, { body }),
   update: (id: string, body: any) => api<{ job: any }>(`/api/jobs/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
