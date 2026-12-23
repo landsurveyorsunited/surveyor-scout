@@ -1,0 +1,4 @@
+tests/
+.memory/
+.websim.json
+.websim-manifest.json
