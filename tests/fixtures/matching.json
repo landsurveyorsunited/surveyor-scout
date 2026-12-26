@@ -1,0 +1,22 @@
+{
+  "_note": "Made-up test fixtures for tests/matching.test.mjs. Never loaded by the site or seeded into the database.",
+  "places": {
+    "tampa|florida": [27.95, -82.46],
+    "st. petersburg|florida": [27.77, -82.64],
+    "orlando|florida": [28.54, -81.38],
+    "atlanta|georgia": [33.75, -84.39]
+  },
+  "companies": [
+    { "id": "mx-fl", "owner": "flowner", "data": { "name": "Fixture Bay Surveying", "slug": "fixture-bay", "address": { "city": "Tampa", "state": "FL" } } },
+    { "id": "mx-ga", "owner": "gaowner", "data": { "name": "Fixture Peach Surveying", "slug": "fixture-peach", "address": { "city": "Atlanta", "state": "GA" } } }
+  ],
+  "offices": [
+    { "id": "off-fl-tampa", "company": "mx-fl", "label": "Tampa office", "city": "Tampa", "state": "FL" },
+    { "id": "off-ga-atl", "company": "mx-ga", "label": "Atlanta office", "city": "Atlanta", "state": "GA" }
+  ],
+  "members": [
+    { "company": "mx-fl", "user": "flmanager", "role": "manager" },
+    { "company": "mx-fl", "user": "flrecruiter", "role": "recruiter" },
+    { "company": "mx-ga", "user": "gamanager", "role": "manager" }
+  ]
+}

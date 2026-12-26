@@ -75,7 +75,8 @@ export const JobFinder: React.FC<{ onActiveChange: (active: boolean) => void }> 
             : 'Search near a place'}
         </button>
         <Link to="/post-job" className={`${btnPrimary} hidden md:inline-flex`}>Post a job</Link>
-        <Link to="/my-jobs" className={`${btnSecondary} hidden md:inline-flex`}>My jobs</Link>
+        {session.get().user ? <Link to="/my-jobs?tab=matches" className={`${btnSecondary} min-h-[44px]`}>See my matches</Link>
+          : <Link to="/my-jobs" className={`${btnSecondary} hidden md:inline-flex`}>My jobs</Link>}
       </div>
       {open && (
         <form onSubmit={submit} className="mt-3 p-3 rounded-xl bg-gray-900/60 border border-gray-700 grid grid-cols-2 sm:grid-cols-4 gap-2" role="search">

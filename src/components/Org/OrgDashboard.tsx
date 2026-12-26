@@ -8,6 +8,7 @@ import { LeadsTab } from './LeadsTab.tsx';
 import { OwnerHome } from './OwnerHome.tsx';
 import { PlanTab } from './PlanTab.tsx';
 import { ReviewsTab } from './ReviewsTab.tsx';
+import { TalentDesk } from './TalentDesk.tsx';
 import { CrewSection } from './CrewSection.tsx';
 import { RelocationDefault } from './RelocationDefault.tsx';
 import { TeamInvitations } from '../Employer/FirmManagement.tsx';
@@ -27,6 +28,7 @@ const TABS = [
   { id: 'home', label: 'Home', caps: ['stats', 'inquiries', 'profile', 'job_drafts', 'access'] },
   { id: 'leads', label: 'Leads', caps: ['inquiries'] },
   { id: 'hiring', label: 'Jobs & hiring', caps: ['job_drafts', 'jobs', 'applicants'] },
+  { id: 'talent', label: 'Talent Desk', caps: ['jobs'] },
   { id: 'team', label: 'Team & crew', caps: ['access'] },
   { id: 'profile', label: 'Profile', caps: ['profile'] },
   { id: 'offices', label: 'Offices', caps: ['offices'] },
@@ -206,6 +208,7 @@ const FirmWorkspace: React.FC<{ firmId: string; tab: string | null; view: string
             <Legacy firmId={o.id} section="applicants" goTo={goTo} />
           </section>}
         </div>}
+        {active === 'talent' && <TalentDesk ws={ws} />}
         {active === 'team' && <TeamTab ws={ws} reload={load} />}
         {active === 'profile' && <div className="space-y-6">
           <ProfileTab ws={ws} reload={load} />

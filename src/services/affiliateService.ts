@@ -85,6 +85,8 @@ export const PERM_LABEL: Record<string, string> = {
   employerBranding: 'Employer branding / logos', trackingConfirmed: 'Tracking URL rules confirmed', liveSearch: 'Live search at browse time',
   emailAlerts: 'Email alerts', socialSharing: 'Social sharing', syndication: 'Syndication to other sites', structuredData: 'JobPosting structured data',
   aiProcessing: 'Automated rewriting / enrichment',
+  matchRecommend: 'Job Matches: private on-site recommendations', matchRetain: 'Job Matches: keep derived criteria', matchExtract: 'Job Matches: automated criteria extraction',
+  matchExternalAI: 'Job Matches: external AI processing', matchAlerts: 'Job Matches: include in match alerts',
 };
 /** Surfaces Surveyor Scout does not yet place partner jobs on, whatever the permission says. */
 export const PERM_NOT_OFFERED = new Set(['liveSearch', 'localDetailPage', 'employerBranding', 'emailAlerts', 'socialSharing', 'syndication', 'structuredData', 'aiProcessing']);

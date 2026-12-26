@@ -100,7 +100,7 @@ export function readScoutRoute(pathname: string, search: string): { viewMode: Vi
     const [, section, encodedSlug] = path.split('/');
     if (encodedSlug) {
         const detailViews: Record<string, ViewMode> = { surveyor: 'surveyor-profile', job: 'jobs', event: 'events', item: 'marketplace', admin: 'admin-dashboard', shortlist: 'shortlist', join: 'partner-program',
-            studio: 'studio', recruiters: 'recruiter-page', vendors: 'vendor-page' };
+            studio: 'studio', recruiters: 'recruiter-page', vendors: 'vendor-page', tool: 'tool-page', lp: 'landing-page' };
         const viewMode = Object.hasOwn(detailViews, section) ? detailViews[section] : undefined;
         if (viewMode) {
             try {

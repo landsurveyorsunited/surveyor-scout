@@ -6,15 +6,18 @@ import { jobsV2, ROLE_FAMILY_LABELS, SENIORITY_LABELS, WORK_STYLE_LABELS, TRAVEL
 import { Field, Notice, StatusChip, LoadingBlock, btnPrimary, btnSecondary, btnDanger, inputCls, fmtDate } from '../Org/ui.tsx';
 import { JobResult } from '../Jobs/JobFinder.tsx';
 import { recordPartnerClick } from '../../services/affiliateService.ts';
+import { JobMatches } from './JobMatches.tsx';
+import { MatchConsent, MatchSettings, DiscoverySettings, matchFormFrom, matchBody } from './MatchSettings.tsx';
 
-const TABS = [['recommended', 'Recommended'], ['saved', 'Saved jobs'], ['searches', 'Searches & alerts'], ['applications', 'Applications'], ['preferences', 'Preferences']] as const;
+const TABS = [['matches', 'Job Matches'], ['saved', 'Saved jobs'], ['searches', 'Searches & alerts'], ['applications', 'Applications'], ['preferences', 'Preferences']] as const;
 type Tab = typeof TABS[number][0];
 
 export const SeekerHub: React.FC<{ user: User | null; authLoading: boolean; onSignIn: () => void }> = ({ user, authLoading, onSignIn }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const params = new URLSearchParams(window.location.hash ? location.search : window.location.search);
-  const tab = (TABS.some(([t]) => t === params.get('tab')) ? params.get('tab') : 'recommended') as Tab;
+  const asked = params.get('tab') === 'recommended' ? 'matches' : params.get('tab');
+  const tab = (TABS.some(([t]) => t === asked) ? asked : 'matches') as Tab;
   if (!user) {
     if (authLoading) return <div className="m-auto p-8 w-full max-w-3xl"><LoadingBlock label="Checking your account" /></div>;
     return (
@@ -43,7 +46,7 @@ export const SeekerHub: React.FC<{ user: User | null; authLoading: boolean; onSi
           ))}
         </div>
         <div id="seeker-panel" role="tabpanel" aria-labelledby={`seeker-tab-${tab}`} className="pt-5">
-          {tab === 'recommended' && <Recommended />}
+          {tab === 'matches' && <JobMatches fallback={<Recommended />} />}
           {tab === 'saved' && <SavedJobs />}
           {tab === 'searches' && <Searches />}
           {tab === 'applications' && <Applications />}
@@ -180,7 +183,7 @@ const Preferences: React.FC = () => {
     setF({ home: p.home?.label || '', radius: p.radius || 50, roleFamilies: p.roleFamilies || [], seniority: p.seniority || '', workStyles: p.workStyles || [], projectTypes: p.projectTypes || [],
       minPayAmount: p.minPay?.amount || '', minPayType: p.minPay?.type || 'hourly', maxTravel: p.maxTravel || '',
       credsKnown: Array.isArray(p.credentials), credentials: p.credentials || [], recommend: data.consent.recommendations, alerts: data.consent.alerts,
-      skills: (p.skills || []).join(', '), noOvernight: !!p.dealBreakers?.noOvernight, onlyMyWorkStyles: !!p.dealBreakers?.onlyMyWorkStyles, alertFrequency: p.alertFrequency || 'instant' });
+      skills: (p.skills || []).join(', '), noOvernight: !!p.dealBreakers?.noOvernight, onlyMyWorkStyles: !!p.dealBreakers?.onlyMyWorkStyles, alertFrequency: p.alertFrequency || 'instant', ...matchFormFrom(p) });
   }, [data]);
   if (view) return view;
   if (!f) return <LoadingBlock />;
@@ -198,10 +201,10 @@ const Preferences: React.FC = () => {
         preferences: { home: f.home ? { label: f.home } : null, radius: Number(f.radius), roleFamilies: f.roleFamilies, seniority: f.seniority || null, workStyles: f.workStyles,
           projectTypes: f.projectTypes, minPay: f.minPayAmount ? { type: f.minPayType, amount: Number(f.minPayAmount) } : null, maxTravel: f.maxTravel || null,
           credentials: f.credsKnown ? f.credentials.filter((c: any) => c.kind && c.jurisdiction) : null,
-          skills: f.skills, dealBreakers: { noOvernight: f.noOvernight, onlyMyWorkStyles: f.onlyMyWorkStyles }, alertFrequency: f.alertFrequency },
+          skills: f.skills, dealBreakers: { noOvernight: f.noOvernight, onlyMyWorkStyles: f.strict.ws }, alertFrequency: f.alertFrequency, ...matchBody(f) },
         consent: { recommendations: f.recommend, alerts: f.recommend && f.alerts },
       });
-      setData({ ...data!, ...r } as any);
+      setData({ ...data!, ...r, updatedAt: new Date().toISOString() } as any);
       setMsg({ tone: 'success', text: f.recommend ? 'Saved. Matches are being updated.' : 'Saved. Matching and alerts are off and your matches were removed.' });
     } catch (x: any) { setMsg({ tone: 'error', text: x.message }); } finally { setBusy(false); }
   };
@@ -209,20 +212,15 @@ const Preferences: React.FC = () => {
     <form className="space-y-5" onSubmit={save}>
       <fieldset className="p-4 rounded-xl border border-gray-700 space-y-2">
         <legend className="px-1 text-sm font-bold text-white">Consent</legend>
-        <label className="flex items-start gap-2 text-sm text-gray-200"><input type="checkbox" className="mt-1 accent-[#ff9900] w-4 h-4" checked={f.recommend} onChange={(e) => setF({ ...f, recommend: e.target.checked, alerts: e.target.checked && f.alerts })} />
-          <span>Match me with open jobs<span className="block text-xs text-gray-400">Uses the preferences below on our server. Turning it off deletes your matches immediately.</span></span></label>
-        <label className={`flex items-start gap-2 text-sm ${f.recommend ? 'text-gray-200' : 'text-gray-400'}`}><input type="checkbox" className="mt-1 accent-[#ff9900] w-4 h-4" disabled={!f.recommend} checked={f.alerts} onChange={(e) => setF({ ...f, alerts: e.target.checked })} />
-          <span>Alert me about strong matches and saved-search jobs<span className="block text-xs text-gray-400">Sent to your websim inbox. Turning it off cancels any alert not yet sent.</span></span></label>
-        {f.recommend && f.alerts && <label className="block text-xs text-gray-300 ml-6">How often
-          <select className={`${inputCls} mt-1 w-48`} value={f.alertFrequency} onChange={(e) => setF({ ...f, alertFrequency: e.target.value })}><option value="instant">As jobs are posted</option><option value="daily">Daily digest</option><option value="weekly">Weekly digest</option></select></label>}
+        <MatchConsent f={f} setF={setF} />
         <button type="button" className="ml-6 text-xs underline text-gray-400" onClick={async () => { await jobsV2.unsubscribe().catch(() => {}); setF({ ...f, alerts: false }); setMsg({ tone: 'success', text: 'Unsubscribed from all job alerts, including saved searches.' }); }}>Unsubscribe from all job alerts</button>
-        <p className="text-xs text-gray-400">These preferences are private. Employers only see you if you apply, or if you choose to be discoverable on your <Link to="/resume" className="underline">résumé page</Link>, which is a separate setting.</p>
+        <p className="text-xs text-gray-400">These preferences are private. Employer discovery and the talent visibility on your <Link to="/resume" className="underline">résumé page</Link> are separate settings.</p>
       </fieldset>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Field label="Home (City, ST)" className="sm:col-span-2"><input className={inputCls} value={f.home} onChange={(e) => setF({ ...f, home: e.target.value })} placeholder="Charlotte, NC" /></Field>
         <Field label="Radius"><select className={inputCls} value={f.radius} onChange={(e) => setF({ ...f, radius: e.target.value })}>{[10, 25, 50, 75, 100, 200].map((r) => <option key={r} value={r}>{r} mi</option>)}</select></Field>
       </div>
-      <div><p className="text-xs font-semibold text-gray-300 mb-2">Role families</p>{chips('roleFamilies', ROLE_FAMILY_LABELS)}</div>
+      <div><p className="text-xs font-semibold text-gray-300 mb-2">Target roles</p>{chips('roleFamilies', ROLE_FAMILY_LABELS)}</div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Field label="Seniority"><select className={inputCls} value={f.seniority} onChange={(e) => setF({ ...f, seniority: e.target.value })}><option value="">Any</option>{Object.entries(SENIORITY_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
         <Field label="Minimum pay"><div className="flex gap-1"><input className={inputCls} type="number" min={0} value={f.minPayAmount} onChange={(e) => setF({ ...f, minPayAmount: e.target.value })} />
@@ -233,10 +231,10 @@ const Preferences: React.FC = () => {
       <Field label="Equipment and software you know" hint="Comma separated, e.g. Trimble S7, Civil 3D"><input className={inputCls} value={f.skills} onChange={(e) => setF({ ...f, skills: e.target.value })} /></Field>
       <fieldset className="space-y-1"><legend className="text-xs font-semibold text-gray-300 mb-1">Deal-breakers (never show these)</legend>
         <label className="flex items-center gap-2 text-sm text-gray-200"><input type="checkbox" className="accent-[#ff9900] w-4 h-4" checked={f.noOvernight} onChange={(e) => setF({ ...f, noOvernight: e.target.checked })} />Jobs that say they need overnight travel</label>
-        <label className="flex items-center gap-2 text-sm text-gray-200"><input type="checkbox" className="accent-[#ff9900] w-4 h-4" checked={f.onlyMyWorkStyles} onChange={(e) => setF({ ...f, onlyMyWorkStyles: e.target.checked })} />Work styles other than the ones I chose</label>
         <p className="text-xs text-gray-400">Jobs that don't say are still shown, flagged as unknown.</p>
       </fieldset>
-      <div><p className="text-xs font-semibold text-gray-300 mb-2">Project types</p>{chips('projectTypes', PROJECT_LABELS)}</div>
+      <div><p className="text-xs font-semibold text-gray-300 mb-2">Specialties and project types</p>{chips('projectTypes', PROJECT_LABELS)}</div>
+      <MatchSettings f={f} setF={setF} />
       <fieldset className="space-y-2">
         <legend className="text-xs font-semibold text-gray-300 mb-1">Licenses and certifications</legend>
         <label className="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" className="accent-[#ff9900] w-4 h-4" checked={f.credsKnown} onChange={(e) => setF({ ...f, credsKnown: e.target.checked })} />
@@ -255,6 +253,7 @@ const Preferences: React.FC = () => {
           <button type="button" className={btnSecondary} onClick={() => setF({ ...f, credentials: [...f.credentials, { kind: 'SIT', jurisdiction: '' }] })}>+ Add credential</button>
         </>}
       </fieldset>
+      <DiscoverySettings f={f} setF={setF} savedAt={data?.updatedAt} />
       {msg && <div aria-live="polite"><Notice tone={msg.tone}>{msg.text}</Notice></div>}
       <button className={btnPrimary} disabled={busy}>{busy ? 'Saving…' : 'Save preferences'}</button>
     </form>

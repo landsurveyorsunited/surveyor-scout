@@ -11,7 +11,7 @@ export const SENIORITY_LABELS: Record<string, string> = { entry: 'Entry', mid: '
 export const PROJECT_LABELS: Record<string, string> = {
   boundary: 'Boundary', alta: 'ALTA/NSPS', topographic: 'Topographic', construction: 'Construction', subdivision: 'Subdivision', route_corridor: 'Route / corridor',
   utility: 'Utility', transportation: 'Transportation', energy: 'Energy', hydrographic: 'Hydrographic', geodetic_control: 'Geodetic control', mining: 'Mining',
-  elevation_certificate: 'Elevation certificates', as_built: 'As-built', mapping_gis: 'Mapping / GIS', other: 'Other',
+  elevation_certificate: 'Elevation certificates', as_built: 'As-built', mapping_gis: 'Mapping / GIS', cadastral: 'Cadastral', other: 'Other',
 };
 export const WORK_STYLE_LABELS: Record<string, string> = { field: 'Field', office: 'Office', hybrid: 'Field + office', remote: 'Remote' };
 export const TRAVEL_LABELS: Record<string, string> = { none: 'No travel', occasional: 'Occasional travel', frequent: 'Frequent travel', extensive: 'Extensive travel' };

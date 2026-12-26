@@ -79,6 +79,7 @@ export const ProfilePage: React.FC<{ username: string; user: User | null; onSign
     <Page title="" actions={
       <>
         {self && <Link to="/resume" className={btnGhost}>Edit résumé</Link>}
+        {self && <Link to="/my-jobs?tab=preferences" className={btnGhost}>Set job preferences</Link>}
         {tab === 'profile' && <button className={btnGhost} onClick={async () => { try { await navigator.clipboard.writeText(profileShareLink(p.username)); showToast('Profile link copied.', 'success'); } catch { /* ignore */ } }}>Copy link</button>}
         {!self && <FollowButton userId={p.userId} initial={p.isFollowing} user={user} onSignIn={onSignIn}
           onChange={(s) => setProfile((cur) => cur && { ...cur, followers: s.followers, isFollowing: s.isFollowing })} />}

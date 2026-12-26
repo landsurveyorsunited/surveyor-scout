@@ -83,6 +83,8 @@ const PinProofRoot = lazy(() => import('./components/features/pinproof/PinProofR
 const BoundaryAnalysis = lazy(() => import('./components/features/boundary/BoundaryAnalysis.tsx').then(m => ({ default: m.BoundaryAnalysis })));
 const LandingPages = lazy(() => import('./pages/LandingPages.tsx').then(m => ({ default: m.LandingPages })));
 import type { PersonaType } from './pages/LandingPages.tsx';
+const ToolPage = lazy(() => import('./pages/ToolPage.tsx').then(m => ({ default: m.ToolPage })));
+const LandingPage = lazy(() => import('./pages/LandingPage.tsx').then(m => ({ default: m.LandingPage })));
 import { SignInGate } from './components/Career/Page.tsx';
 import { PERSONAS } from './utils/scoutRoutes.ts';
 import { US_STATES } from './utils/usStates.ts';
@@ -342,6 +344,13 @@ const App: React.FC = () => {
         const t = setTimeout(() => trackUsage('search_directory'), 1500);
         return () => clearTimeout(t);
     }, [surveyorSearch]);
+
+    // Gateway tools and landing pages hand visitors into the app, filtered to their area.
+    const continueFromLanding = useCallback((q: string, target: 'directory' | 'find' | 'jobs') => {
+        if (target === 'directory' && q) setSurveyorSearch(q);
+        setViewMode(target === 'find' ? 'property-search' : target);
+        window.scrollTo({ top: 0 });
+    }, [setSurveyorSearch, setViewMode]);
 
     // A search passed in the URL (?q=…, e.g. from the share target) pre-fills the directory search once.
     const initialQueryApplied = useRef(false);
@@ -670,6 +679,10 @@ const App: React.FC = () => {
         seoTitle = slug === 'vendor' ? 'Vendor Studio' : slug === 'recruiter' ? 'Recruiter Studio' : 'Studio';
     } else if (viewMode === 'recruiter-page' || viewMode === 'vendor-page') {
         seoTitle = viewMode === 'vendor-page' ? 'Vendor' : 'Recruiter';
+    } else if (viewMode === 'tool-page') {
+        seoTitle = 'Tools';
+    } else if (viewMode === 'landing-page') {
+        seoTitle = 'Find a land surveyor';
     } else if (viewMode === 'talent-invites') {
         seoTitle = 'Recruiter invitations';
     } else if (viewMode === 'shortlist') {
@@ -800,6 +813,8 @@ const App: React.FC = () => {
                     {viewMode === 'studio' && <StudioPage slug={slug} user={user} isLoading={authLoading} realIsAdmin={realIsAdmin} onSignIn={() => askSignIn()} />}
                     {viewMode === 'recruiter-page' && slug && <RecruiterPublicPage slug={slug} user={user} onSignIn={() => askSignIn()} />}
                     {viewMode === 'vendor-page' && slug && <VendorPublicPage slug={slug} user={user} onSignIn={() => askSignIn()} />}
+                    {viewMode === 'tool-page' && slug && <ToolPage slug={slug} signedIn={!!user} onSignIn={() => askSignIn()} onContinue={continueFromLanding} />}
+                    {viewMode === 'landing-page' && slug && <LandingPage slug={slug} signedIn={!!user} onSignIn={() => askSignIn()} onContinue={continueFromLanding} />}
                     {viewMode === 'talent-invites' && <TalentInvitesPage user={user} isLoading={authLoading} onSignIn={() => askSignIn()} />}
                     {viewMode === 'shortlist' && <ShortlistPages slug={slug} onClaim={(id) => loadCompany(id)
                         .then((c) => { setCompanyToClaim(c); setIsClaimModalOpen(true); })

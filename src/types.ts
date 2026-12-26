@@ -343,6 +343,8 @@ export type ViewMode =
   | 'studio'
   | 'recruiter-page'
   | 'vendor-page'
+  | 'tool-page'
+  | 'landing-page'
   | 'talent-invites';
 
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Inbox, Flag, Building2, Users, Rss, UserPlus, TrendingUp, History, KeyRound, ShoppingBag, Tag, ShieldCheck, ListChecks, Gauge, MapPinned, Handshake, Bot, Github, Link2 } from 'lucide-react';
+import { Inbox, Flag, Building2, Users, Rss, UserPlus, TrendingUp, History, KeyRound, ShoppingBag, Tag, ShieldCheck, ListChecks, Gauge, MapPinned, Handshake, Bot, Github, Link2, Shuffle, Puzzle, LayoutTemplate } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { adminService, AdminCounts } from '../services/adminService.ts';
 
@@ -24,6 +24,9 @@ const ActivityPanel = lazy(() => import('./Admin/ActivityPanel.tsx').then(m => (
 const MarvinPanel = lazy(() => import('./Admin/MarvinPanel.tsx').then(m => ({ default: m.MarvinPanel })));
 const GithubPanel = lazy(() => import('./Admin/GithubPanel.tsx').then(m => ({ default: m.GithubPanel })));
 const AffiliatePanel = lazy(() => import('./Admin/AffiliatePanel.tsx').then(m => ({ default: m.AffiliatePanel })));
+const MatchingPanel = lazy(() => import('./Admin/MatchingPanel.tsx').then(m => ({ default: m.MatchingPanel })));
+const ToolsPanel = lazy(() => import('./Admin/ToolsPanel.tsx').then(m => ({ default: m.ToolsPanel })));
+const LandingGenPanel = lazy(() => import('./Admin/LandingGenPanel.tsx').then(m => ({ default: m.LandingGenPanel })));
 
 export interface ConfirmConfig {
     title: string;
@@ -54,6 +57,7 @@ const TABS = [
     { id: 'roles', label: 'Role review', icon: ListChecks },
     { id: 'imports', label: 'Job imports', icon: Rss },
     { id: 'affiliates', label: 'Affiliate connections', icon: Link2 },
+    { id: 'matching', label: 'Job matching', icon: Shuffle },
     { id: 'members', label: 'Member seed', icon: UserPlus },
     { id: 'directory', label: 'Directory import', icon: MapPinned },
     { id: 'usage', label: 'Usage', icon: TrendingUp },
@@ -61,6 +65,8 @@ const TABS = [
     { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag },
     { id: 'listings', label: 'Member listings', icon: Tag },
     { id: 'programs', label: 'Recruiters & vendors', icon: Handshake },
+    { id: 'tools', label: 'Tools', icon: Puzzle },
+    { id: 'landing', label: 'Landing pages', icon: LayoutTemplate },
     { id: 'marvin', label: 'Marvin', icon: Bot },
     { id: 'keys', label: 'API keys', icon: KeyRound },
     { id: 'github', label: 'GitHub', icon: Github },
@@ -196,6 +202,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ tab, onDataChange }) =>
             case 'users': return <UsersPanel onDataChange={changed} confirmAction={setConfirmConfig} />;
             case 'imports': return <ImportsPanel confirmAction={setConfirmConfig} onDataChange={changed} />;
             case 'affiliates': return <AffiliatePanel confirmAction={setConfirmConfig} />;
+            case 'matching': return <MatchingPanel confirmAction={setConfirmConfig} />;
             case 'members': return <MemberSeedPanel confirmAction={setConfirmConfig} onDataChange={changed} />;
             case 'directory': return <DirectoryImportPanel confirmAction={setConfirmConfig} onDataChange={changed} />;
             case 'usage': return <UsagePanel />;
@@ -203,6 +210,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ tab, onDataChange }) =>
             case 'marketplace': return <MarketplacePanel />;
             case 'listings': return <ListingsPanel onDataChange={changed} confirmAction={setConfirmConfig} />;
             case 'programs': return <PartnerAppsPanel />;
+            case 'tools': return <ToolsPanel confirmAction={setConfirmConfig} />;
+            case 'landing': return <LandingGenPanel confirmAction={setConfirmConfig} />;
             case 'marvin': return <MarvinPanel />;
             case 'keys': return <ApiKeysPanel />;
             case 'github': return <GithubPanel />;

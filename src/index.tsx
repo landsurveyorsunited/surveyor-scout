@@ -9,6 +9,20 @@ import App from './App.tsx';
 import { ToastProvider } from './components/Toast.tsx';
 import ErrorBoundary from './components/ErrorBoundary.tsx';
 
+// Shared tool and landing page links (?tool=<slug>, ?lp=<slug>) open their hash routes; UTM tags stay in the query.
+(() => {
+  const sp = new URLSearchParams(window.location.search);
+  if (window.location.hash && window.location.hash !== '#/') return;
+  for (const k of ['tool', 'lp']) {
+    const v = (sp.get(k) || '').toLowerCase();
+    if (!/^[a-z0-9-]{2,40}$/.test(v)) continue;
+    sp.delete(k);
+    const rest = sp.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}#/${k}/${v}`);
+    return;
+  }
+})();
+
 // Home-screen shortcuts and the share target open plain query URLs (?mode=jobs, ?view=map,
 // ?share-target&text=…). Translate them into the app's hash routes before React starts.
 (() => {
