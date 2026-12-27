@@ -1,19 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { lnd, LpPage, Tool, Handoff } from '../services/toolsService.ts';
-import { PURPOSES } from '../services/lpSwarm.ts';
+import { view } from '../services/lpBlocks.ts';
 import { LandingView } from '../components/landing/LandingView.tsx';
+import { useLandingHead } from '../components/landing/useLandingHead.ts';
+
+// Admins get the editing bar; visitors never download it.
+const LandingAdmin = lazy(() => import('../components/landing/LandingAdmin.tsx').then(m => ({ default: m.LandingAdmin })));
 
 interface Props {
   slug: string;
   signedIn: boolean;
+  isAdmin?: boolean;
   onSignIn: () => void;
   onContinue: (q: string, target: Handoff) => void;
 }
 
-export const LandingPage: React.FC<Props> = ({ slug, signedIn, onSignIn, onContinue }) => {
+export const LandingPage: React.FC<Props> = ({ slug, signedIn, isAdmin, onSignIn, onContinue }) => {
   const navigate = useNavigate();
-  const [data, setData] = useState<{ page: LpPage; tool: Tool | null } | null>(null);
+  const [data, setData] = useState<{ item: LpPage; tool: Tool | null } | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -22,40 +27,30 @@ export const LandingPage: React.FC<Props> = ({ slug, signedIn, onSignIn, onConti
     (async () => {
       const r = await lnd.get<LpPage>('lp', slug);
       if (r.redirect) { navigate(`/lp/${r.redirect}`, { replace: true }); return; }
-      const page = r.item!;
+      const item = r.item!;
       // A featured tool that isn't published (or was removed) simply doesn't show.
-      const tool = page.toolSlug ? await lnd.get<Tool>('tool', page.toolSlug).then(t => t.item || null).catch(() => null) : null;
-      if (live) setData({ page, tool });
+      const tool = item.toolSlug ? await lnd.get<Tool>('tool', item.toolSlug).then(t => t.item || null).catch(() => null) : null;
+      if (live) setData({ item, tool });
+      if (live && !isAdmin && item.status === 'published') lnd.view(item.slug);
     })().catch(e => live && setError(e?.status === 404 ? 'This page isn’t available.' : e?.message || 'Could not load the page.'));
     return () => { live = false; };
-  }, [slug, navigate]);
+  }, [slug, navigate]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    const meta = data?.page.page.meta;
-    if (!meta) return;
-    const prevTitle = document.title;
-    document.title = meta.title || data!.page.title;
-    let tag = document.querySelector('meta[name="description"]');
-    if (!tag) { tag = document.createElement('meta'); tag.setAttribute('name', 'description'); document.head.appendChild(tag); }
-    const before = tag.getAttribute('content');
-    tag.setAttribute('content', meta.description || '');
-    // FAQ structured data for search engines.
-    const faq = data!.page.page.copy?.faq.items || [];
-    const ld = document.createElement('script');
-    ld.type = 'application/ld+json';
-    ld.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) });
-    if (faq.length) document.head.appendChild(ld);
-    return () => { ld.remove(); document.title = prevTitle; if (before !== null) tag!.setAttribute('content', before); };
-  }, [data]);
+  const v = data && !isAdmin ? view(data.item) : null;
+  useLandingHead(v && data ? { slug: data.item.slug, purpose: data.item.purpose, page: v.page, geoOpts: v.geoOpts, reviewer: v.reviewer, updatedAt: data.item.at } : null);
 
   if (error) return <div className="p-10 text-center text-gray-400">{error}</div>;
   if (!data) return <div className="p-10 text-center text-gray-500">Loading…</div>;
-  const purpose = PURPOSES[data.page.purpose];
+  const go = (path: string) => { navigate(path); window.scrollTo({ top: 0 }); };
+
+  if (isAdmin) return (
+    <Suspense fallback={<div className="p-10 text-center text-gray-500">Loading…</div>}>
+      <LandingAdmin item={data.item} tool={data.tool} signedIn={signedIn} onSignIn={onSignIn} onContinue={onContinue} onGo={go}
+        onItem={item => setData(d => (d ? { ...d, item } : d))} />
+    </Suspense>
+  );
   return (
-    <div>
-      {data.page.status !== 'published' && <div className="bg-amber-500/15 border-b border-amber-500/30 text-amber-200 text-sm px-4 py-2 text-center">Preview: this page is a draft and only admins can see it.</div>}
-      <LandingView page={data.page} tool={data.tool} projectType={purpose?.projectType || 'not_sure'} ctaTarget={purpose?.cta || 'directory'}
-        signedIn={signedIn} onSignIn={onSignIn} onContinue={onContinue} />
-    </div>
+    <LandingView slug={data.item.slug} purpose={data.item.purpose} page={v!.page} template={v!.template} layout={v!.layout} reviewer={v!.reviewer} updatedAt={data.item.at}
+      tool={data.tool} signedIn={signedIn} onSignIn={onSignIn} onContinue={onContinue} onGo={go} />
   );
 };

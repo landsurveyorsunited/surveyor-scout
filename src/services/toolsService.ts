@@ -1,4 +1,5 @@
 import { api } from './api.ts';
+import type { Facts, Geo, GeoOpts, Layout, PageBody, PageDraft } from './lpBlocks.ts';
 
 /* Tools (Websim projects at /tool/<slug>) and landing pages (/lp/<slug>).
    server.js keeps a small store (/api/lnd); lookups and the AI swarm run here in the admin's browser. */
@@ -12,26 +13,20 @@ export interface ToolInfo { entry?: string; hasServer?: boolean; fileCount?: num
 export interface ToolData { title: string; description: string; role: ToolRole; projectId: string; version: number; settings: ToolSettings; sourceUrl: string; info: ToolInfo }
 export interface Tool extends ToolData { id: string; slug: string; status: Status; at?: string }
 
-export interface LpCopy {
-  hero: { eyebrow: string; headline: string; subhead: string; cta: string };
-  law: { title: string; body: string };
-  steps: { title: string; items: { title: string; body: string }[] };
-  faq: { title: string; items: { q: string; a: string }[] };
-  lead: { title: string; subhead: string; button: string };
-  cta: { headline: string; body: string; button: string };
+export type LpFacts = Facts;
+export type LpGeo = Geo;
+export type LpPageData = PageBody;
+export interface LpData {
+  title: string; purpose: string; geo: LpGeo; template: string; toolSlug: string; notes: string; page: LpPageData;
+  /** v2: block layout (v1 pages have none and render as 'classic'), geo meta options, named reviewer, admin's unpublished changes. */
+  layout?: Layout; country?: string; geoOpts?: GeoOpts; reviewer?: string; draft?: PageDraft | null;
 }
-export interface LpFacts {
-  purpose: string; state: string; stateName: string; city: string; county: string; zip: string; place: string;
-  lat: number | null; lng: number | null; firmsInState: number; firmsNearby: number;
-  adversePossessionYears?: number; adversePossessionNote?: string; fenceLawCitation?: string; fenceLawSummary?: string; fenceLawSource?: string;
-}
-export interface LpPageData {
-  copy?: LpCopy; meta?: { title: string; description: string; keywords: string[] }; facts?: LpFacts;
-  strategy?: { angle: string; promise: string; primaryKeyword: string }; review?: { score: number; notes: string }; issues?: string[];
-}
-export interface LpGeo { state: string; county?: string; city?: string; zip?: string }
-export interface LpData { title: string; purpose: string; geo: LpGeo; template: string; toolSlug: string; notes: string; page: LpPageData }
 export interface LpPage extends LpData { id: string; slug: string; status: Status; at?: string }
+/** The stored fields of a page (what PATCH /api/lnd/:id takes as data). */
+export const lpDataOf = (p: LpPage): LpData => ({
+  title: p.title, purpose: p.purpose, geo: p.geo, template: p.template, toolSlug: p.toolSlug, notes: p.notes, page: p.page,
+  layout: p.layout, country: p.country, geoOpts: p.geoOpts, reviewer: p.reviewer, draft: p.draft ?? null,
+});
 
 export interface LeadRow {
   id: string; kind: 'tool' | 'lp'; slug: string; signedIn: boolean; scout: string | null; at: string;
@@ -44,9 +39,9 @@ const flat = <T,>(i: Item<T>) => ({ ...(i.data as any), id: i.id, slug: i.slug, 
 
 export const lnd = {
   async list() {
-    const r = await api<{ on: boolean; items: Item<any>[]; leads: LeadRow[] }>('/api/lnd');
+    const r = await api<{ on: boolean; items: Item<any>[]; leads: LeadRow[]; views?: Record<string, number> }>('/api/lnd');
     return {
-      on: r.on, leads: r.leads,
+      on: r.on, leads: r.leads, views: r.views || {},
       tools: r.items.filter(i => i.kind === 'tool').map(i => flat<ToolData>(i) as Tool),
       pages: r.items.filter(i => i.kind === 'lp').map(i => flat<LpData>(i) as LpPage),
     };
@@ -60,6 +55,8 @@ export const lnd = {
     const r = await api<{ redirect?: string; item?: Item<any> }>(`/api/lnd/${kind}/${encodeURIComponent(slug)}`);
     return r.redirect ? { redirect: r.redirect } : { item: flat(r.item!) as T };
   },
+  /** Counts one view of a published page (30-day totals show in the admin). */
+  view: (slug: string) => api('/api/lnd/view', { body: { slug } }).catch(() => {}),
   lead: (body: Record<string, unknown>) => api<{ scout: { reference: string; firmsAlerted: number } | null; note: string | null; signedIn: boolean }>('/api/lnd/lead', { body }),
 };
 

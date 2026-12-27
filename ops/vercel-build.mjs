@@ -13,7 +13,7 @@ const OUT = resolve(ROOT, process.env.OUT_DIR || 'dist');
 // Never shipped: backend, tooling, tests, websim metadata, source TS.
 const SKIP = new Set(['dist', 'node_modules', '.git', '.vercel', '.memory', 'ops', 'tests',
   'server.js', '.websim.json', '.websim-manifest.json', 'vercel.json', '.vercelignore', '.gitignore',
-  'README.md', 'DEPLOY.md']);
+  'README.md', 'DEPLOY.md', 'middleware.js']);
 
 function copyStatic(dir) {
   for (const name of readdirSync(dir)) {

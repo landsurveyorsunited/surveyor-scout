@@ -814,7 +814,7 @@ const App: React.FC = () => {
                     {viewMode === 'recruiter-page' && slug && <RecruiterPublicPage slug={slug} user={user} onSignIn={() => askSignIn()} />}
                     {viewMode === 'vendor-page' && slug && <VendorPublicPage slug={slug} user={user} onSignIn={() => askSignIn()} />}
                     {viewMode === 'tool-page' && slug && <ToolPage slug={slug} signedIn={!!user} onSignIn={() => askSignIn()} onContinue={continueFromLanding} />}
-                    {viewMode === 'landing-page' && slug && <LandingPage slug={slug} signedIn={!!user} onSignIn={() => askSignIn()} onContinue={continueFromLanding} />}
+                    {viewMode === 'landing-page' && slug && <LandingPage slug={slug} signedIn={!!user} isAdmin={isAdmin} onSignIn={() => askSignIn()} onContinue={continueFromLanding} />}
                     {viewMode === 'talent-invites' && <TalentInvitesPage user={user} isLoading={authLoading} onSignIn={() => askSignIn()} />}
                     {viewMode === 'shortlist' && <ShortlistPages slug={slug} onClaim={(id) => loadCompany(id)
                         .then((c) => { setCompanyToClaim(c); setIsClaimModalOpen(true); })
