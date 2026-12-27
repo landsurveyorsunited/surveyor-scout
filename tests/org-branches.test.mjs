@@ -147,7 +147,7 @@ test('old company links resolve after a merge and after reversing it; operator t
   const mergeId=r.body.mergeId;
   for(const key of ['stg-old','staging-lone-star-old','lone-star-legacy-slug'])assert.equal((await request(`/api/companies/${key}`)).body.company.id,'stg-txorg',key);
   const pub=await request('/api/public/surveyor/staging-lone-star-old');
-  assert.equal(pub.status,301);assert.equal(pub.headers.get('location'),'staging-lone-star-geomatics');
+  assert.equal(pub.status,200);assert.equal(pub.body.firm.slug,'staging-lone-star-geomatics');
   assert.equal(db.prepare("SELECT company_id FROM org_offices WHERE id='off-old'").get().company_id,'stg-txorg');
   assert.equal((await request(`/api/admin/merges/${mergeId}/reverse`,'POST',{reason:'Different firms after all'},'admin')).status,200);
   for(const key of ['stg-old','staging-lone-star-old','lone-star-legacy-slug'])assert.equal((await request(`/api/companies/${key}`)).body.company.id,'stg-old',key);

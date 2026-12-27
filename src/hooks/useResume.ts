@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useSyncedState } from './useSyncedState.ts';
-import { EMPTY_RESUME, RESUME_KEY, ResumeData, normalizeResume } from '../utils/resume.ts';
+import { EMPTY_RESUME, RESUME_KEY, type ResumeData, normalizeResume } from '../utils/resumeBasics.ts';
 
 /** The signed-in user's Scout résumé, always in the current shape, synced to their account. */
 export function useResume() {

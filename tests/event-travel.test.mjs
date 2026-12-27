@@ -4,6 +4,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import server,{schema} from '../server.js';
+import {seedServerText} from './server-text.mjs';
 import * as t from '../src/utils/travel.ts';
 import {AIRPORTS} from '../src/data/airports.ts';
 
@@ -63,7 +64,7 @@ test('booking-site links carry the airports, dates and filters',()=>{
 });
 
 function harness(reply){
-  const db=new DatabaseSync(':memory:');db.exec(schema);
+  const db=new DatabaseSync(':memory:');db.exec(schema);seedServerText(db);
   const query=(sql,args=[])=>({bind:(...a)=>query(sql,a),
     async all(){return {results:db.prepare(sql).all(...args)};},
     async first(){return db.prepare(sql).get(...args)||null;},

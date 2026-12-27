@@ -11,7 +11,23 @@ import { jobEmployerName } from '../utils/jobEmployer.ts';
  * Extracts the minimum years of experience from a job description text.
  * Uses regex to find patterns like "5 years", "3-5 years", "5+ years", etc.
  */
-const extractExperienceYears = (description: string): number | null => {
+/** Highest annual pay a salary string mentions ("$70,000–$90,000" → 90000, "$32/hr" → 66560, "$85k" → 85000), or null. */
+const topOfPayRange = (text?: string): number | null => {
+  if (!text) return null;
+  const hourly = /hr|hour|\/h\b/i.test(text);
+  const clean = text.replace(/,/g, '').replace(/401\s*\(?k\)?/gi, '');
+  const dollar = clean.indexOf('$');
+  // Numbers from the first "$" on ("$70000 - 90000"); without a "$", only "85k"-style amounts count.
+  const nums = [...(dollar >= 0 ? clean.slice(dollar) : clean).matchAll(/(\d+(?:\.\d+)?)\s*(k)?\b/gi)]
+    .filter((m) => dollar >= 0 || m[2])
+    .map((m) => parseFloat(m[1]) * (m[2] ? 1000 : 1))
+    .filter((n) => n > 0);
+  if (!nums.length) return null;
+  const top = Math.max(...nums);
+  return hourly ? top * 2080 : top;
+};
+
+const extractExperienceYears =(description: string): number | null => {
   const text = description.toLowerCase();
 
   const rangeRegex = /(\d{1,2})\s*(?:to|-)\s*(\d{1,2})\s*years/;
@@ -182,14 +198,10 @@ export const useJobs = (user: User | null, allCompanies: Company[]) => {
 
     if (minSalaryFilter > 0) {
       filtered = filtered.filter((job) => {
-        if (job.minSalary) return job.minSalary >= minSalaryFilter;
-        const match = job.salaryRange.match(/\$(\d+k?)/i);
-        if (match) {
-          const val = match[1].toLowerCase();
-          const num = parseInt(val.replace('k', '000'), 10);
-          return num >= minSalaryFilter;
-        }
-        return true;
+        const field = job.maxSalary || job.minSalary;
+        // Structured pay under $1,000 is an hourly rate; annualize it like the text parser does.
+        const top = field ? (field < 1000 ? field * 2080 : field) : topOfPayRange(job.salaryRange);
+        return top != null && top >= minSalaryFilter;
       });
     }
 
@@ -213,6 +225,9 @@ export const useJobs = (user: User | null, allCompanies: Company[]) => {
 
         const reputationScore = (job.companyRating || 0) * Math.log10((job.companyReviewCount || 0) + 1);
         score += reputationScore * 2;
+
+        // Posts that say what they pay rank above ones that don't.
+        if (job.maxSalary || job.minSalary || topOfPayRange(job.salaryRange) != null) score += 10;
 
         const requiredExp = extractExperienceYears(job.description);
         if (requiredExp !== null && years !== undefined) {

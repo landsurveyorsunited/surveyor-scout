@@ -65,6 +65,8 @@ function parsePlaces(text: string, fallbackState: string) {
 
 type Spec = Omit<LpData, 'page' | 'title'>;
 interface Job { key: string; label: string; spec: Spec; step: number; log: string; error?: string; done?: boolean }
+const QUEUE_KEY = 'ss.lpQueue';
+const PAUSED = 'Paused when the tab closed.';
 const AUD_ORDER: Audience[] = ['owner', 'firm', 'seeker', 'vendor', 'recruiter'];
 
 export const LandingGenPanel: React.FC<{ confirmAction: (c: ConfirmConfig) => void }> = ({ confirmAction }) => {
@@ -73,7 +75,18 @@ export const LandingGenPanel: React.FC<{ confirmAction: (c: ConfirmConfig) => vo
   const [tools, setTools] = useState<Tool[]>([]);
   const [leads, setLeads] = useState<LeadRow[]>([]);
   const [views, setViews] = useState<Record<string, number>>({});
-  const [jobs, setJobs] = useState<Job[]>([]);
+  // Unfinished jobs are kept on this device, so closing the tab doesn't lose a bulk run.
+  // They come back paused: nothing calls the AI until you press Resume.
+  const [jobs, setJobs] = useState<Job[]>(() => {
+    try {
+      const saved: Job[] = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
+      return saved.filter(j => !j.done).map(j => ({ ...j, step: 0, log: 'Waiting…', error: PAUSED }));
+    } catch { return []; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(QUEUE_KEY, JSON.stringify(jobs.filter(j => !j.done).slice(0, 60))); } catch { /* storage full or blocked */ }
+  }, [jobs]);
+  const paused = jobs.filter(j => j.error === PAUSED);
   const [form, setForm] = useState({
     country: 'US', purpose: 'fence-install', layout: 'quote-funnel' as Layout, template: 'neighborly', state: '', city: '', county: '', zip: '',
     toolSlug: '', notes: '', bulk: false, places: '', radiusMi: 0, coords: true, wikidata: '', reviewer: localStorage.getItem('lpReviewer') || '',
@@ -286,7 +299,14 @@ export const LandingGenPanel: React.FC<{ confirmAction: (c: ConfirmConfig) => vo
         </div>
       </form>
 
-      {active.length > 0 && (
+      {active.length > 0 && (<>
+        {paused.length > 0 && (
+          <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-gray-300">
+            <span>{paused.length} page{paused.length === 1 ? '' : 's'} from your last run didn't finish.</span>
+            <button type="button" onClick={() => setJobs(l => l.map(x => (x.error === PAUSED ? { ...x, error: undefined } : x)))} className="text-brand-accent font-bold hover:underline">Resume</button>
+            <button type="button" onClick={() => setJobs(l => l.filter(x => x.error !== PAUSED))} className="text-gray-400 hover:text-white">Discard</button>
+          </div>
+        )}
         <ul className="mt-6 space-y-2" aria-live="polite">
           {active.map(j => (
             <li key={j.key} className="rounded-xl border border-brand-accent/30 bg-brand-accent/5 p-4">
@@ -306,7 +326,7 @@ export const LandingGenPanel: React.FC<{ confirmAction: (c: ConfirmConfig) => vo
             </li>
           ))}
         </ul>
-      )}
+      </>)}
 
       <div className="mt-8 border-t border-gray-800 pt-6">
         {!pages ? <p className="text-sm text-gray-500">Loading…</p> : pages.length === 0 ? <p className="text-sm text-gray-500">No landing pages yet.</p> : (

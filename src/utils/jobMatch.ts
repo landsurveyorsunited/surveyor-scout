@@ -1,4 +1,5 @@
-import { ResumeData, splitList, licenseLabels } from './resume.ts';
+import type { ResumeData } from './resume.ts';
+import { splitList, licenseLabels } from './resumeBasics.ts';
 import { US_STATES } from './usStates.ts';
 
 const US_STATES_BY_CODE: Record<string, string> = Object.fromEntries(US_STATES.map((s) => [s.abbr, s.name]));

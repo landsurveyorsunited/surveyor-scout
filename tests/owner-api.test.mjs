@@ -50,7 +50,7 @@ test('owner API permissions, validation, workflows and notification ordering', a
   const firm = (id, owner, data) => sqlite.prepare('INSERT INTO companies (id, owner_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(id, owner, JSON.stringify(data), t, t);
   firm('firm', 'owner', { name: 'Firm', slug: 'firm', hiddenFromDirectory: true, source: 'trusted', importedNote: 'original' });
   firm('other', 'other', { name: 'Other', slug: 'taken' });
-  const jobData = { title: 'Surveyor', description: 'Boundary survey work', location: 'Denver, CO', salaryRange: 'Competitive', employmentType: 'Full-time', experienceLevel: 'Mid' };
+  const jobData = { title: 'Surveyor', description: 'Boundary survey work', location: 'Denver, CO', salaryRange: '$60,000 - $75,000', employmentType: 'Full-time', experienceLevel: 'Mid' };
   let result = await request('/api/companies/firm/jobs', 'POST', { ...jobData, status: 'draft', slug: 'forged', imported: true, ownerId: 'attacker', applyUrl: 'https://example.test/apply' });
   assert.equal(result.status, 200);
   const id = result.body.job.id;

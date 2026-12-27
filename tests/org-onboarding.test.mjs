@@ -50,7 +50,7 @@ test('migration is additive and re-runnable; old slugs keep resolving',async()=>
   assert.equal((await request('/api/companies/stg-tx-1','PATCH',{slug:'lone-star-renamed'},'admin')).status,200);
   assert.equal((await request('/api/companies/staging-lone-star-surveying')).body.company.id,'stg-tx-1');
   const page=await request('/api/public/surveyor/staging-lone-star-surveying');
-  assert.equal(page.status,301);assert.equal(page.headers.get('location'),'lone-star-renamed');
+  assert.equal(page.status,200);assert.equal(page.body.firm.slug,'lone-star-renamed'); // the site 301s to it (lp-site tests)
   const third=await request('/api/admin/org-migration','POST',{},'admin');
   assert.equal(third.body.after.companies,first.body.after.companies);
   assert.equal(third.body.after.aliases,third.body.before.aliases);

@@ -223,9 +223,13 @@ const JobCard: React.FC<{
           </div>
         ) : (
           <div className="text-xs text-gray-300 text-left sm:text-right flex-shrink-0 w-full sm:w-auto flex sm:flex-col justify-between sm:justify-start items-center sm:items-end pt-2 sm:pt-0 border-t border-gray-700/30 sm:border-0">
-            <p className="font-bold whitespace-nowrap text-emerald-400 tabular-nums">
-              {job.salaryRange}
-            </p>
+            {/\d/.test(job.salaryRange || '') || job.minSalary || job.maxSalary ? (
+              <p className="font-bold whitespace-nowrap text-emerald-400 tabular-nums">
+                {job.salaryRange}
+              </p>
+            ) : (
+              <p className="whitespace-nowrap text-gray-400">Pay not stated</p>
+            )}
             <p className={`text-xs ${(job as any).freshness?.stale ? 'text-amber-300' : 'text-gray-400'}`}>
               {(job as any).freshness?.label || (job.postedDate ? `Posted ${new Date(job.postedDate).toLocaleDateString()}` : 'Posting date unknown')}
             </p>

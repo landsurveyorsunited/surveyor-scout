@@ -92,12 +92,23 @@ export const ToolsPanel: React.FC<{ confirmAction: (c: ConfirmConfig) => void }>
     catch (e: any) { showToast(e.message, 'error'); }
   };
 
+  const resync = async () => {
+    setBusy('resync');
+    try {
+      const { tools: r } = await lnd.resync();
+      const updated = r.filter(x => x.updated).length, newer = r.filter(x => !x.updated && x.latestVersion > x.version).length, gone = r.filter(x => x.unavailable).length, failed = r.filter(x => x.error).length;
+      showToast([updated && `${updated} auto-updated`, newer && `${newer} with a newer version`, gone && `${gone} unavailable`, failed && `${failed} not reached`].filter(Boolean).join(' · ') || 'All tools are up to date', gone || failed ? 'error' : 'success');
+      await load();
+    } catch (e: any) { showToast(e.message, 'error'); } finally { setBusy(''); }
+  };
   const suggestions = tools ? SUGGESTED_TOOLS.filter(s => !tools.some(t => t.sourceUrl === s.url || t.slug === s.slug)) : [];
   const leadCount = (slug: string) => leads.filter(l => l.kind === 'tool' && l.slug === slug).length;
 
   return (
     <AdminPanel title="Tools" actions={
       <div className="flex items-center gap-3">
+        <button type="button" disabled={busy === 'resync'} onClick={resync} title="Ask Websim for each tool's latest version" className={`${btn} inline-flex items-center gap-1 bg-gray-800 text-gray-200`}>
+          <RefreshCw className={`w-3.5 h-3.5 ${busy === 'resync' ? 'animate-spin' : ''}`} />{busy === 'resync' ? 'Checking…' : 'Resync all'}</button>
         <button type="button" onClick={toggleOn} title="Master switch for every public tool and landing page"
           className={`${btn} border ${on ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-red-500/15 text-red-300 border-red-500/30'}`}>{on ? 'Public: on' : 'Public: off'}</button>
         <Segmented value={section} onChange={setSection} options={[{ id: 'tools', label: 'Tools' }, { id: 'leads', label: `Leads${leads.length ? ` (${leads.length})` : ''}` }]} />
@@ -175,7 +186,10 @@ const ToolRow: React.FC<{ tool: Tool; leads: number; open: boolean; onToggle: ()
   const [f, setF] = useState(init);
   const [busy, setBusy] = useState(false);
   const [latest, setLatest] = useState(tool.info?.latestVersion || tool.version);
-  useEffect(() => setF(init()), [tool]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [lastNote, setLastNote] = useState('');
+  useEffect(() => { setF(init()); setLatest(tool.info?.latestVersion || tool.version); }, [tool]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The newest history entry, so an automatic update can be undone in one click.
+  useEffect(() => { if (open) lnd.versions(tool.id).then(r => setLastNote(r.versions[0]?.note || '')).catch(() => {}); }, [open, tool]);
 
   const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch (e: any) { showToast(e.message, 'error'); } finally { setBusy(false); } };
   const save = () => run(async () => {
@@ -194,6 +208,24 @@ const ToolRow: React.FC<{ tool: Tool; leads: number; open: boolean; onToggle: ()
     setLatest(p.latestVersion);
     showToast(p.latestVersion > Number(f.version) ? `Version ${p.latestVersion} is available` : 'Up to date', 'success');
   });
+  const setAuto = (autoUpdate: boolean) => run(async () => {
+    const data = { ...tool, autoUpdate };
+    for (const k of ['id', 'slug', 'status', 'at'] as const) delete (data as any)[k];
+    onSaved(await lnd.update(tool.id, { data, note: autoUpdate ? 'Auto-update on' : 'Auto-update off' }) as Tool);
+  });
+  const rollBack = () => confirmAction({
+    title: `Undo "${lastNote}"?`, message: `/tool/${tool.slug} goes back to the version it used before. Auto-update turns off so the same version isn't applied again; turn it back on once the project is fixed.`, confirmLabel: 'Roll back',
+    onConfirm: async () => {
+      try {
+        const back = await lnd.update(tool.id, { restore: 0, note: `Rolled back: ${lastNote}` }) as Tool;
+        const data = { ...back, autoUpdate: false };
+        for (const k of ['id', 'slug', 'status', 'at'] as const) delete (data as any)[k];
+        onSaved(await lnd.update(tool.id, { data, note: 'Auto-update off after rollback' }) as Tool);
+        showToast('Rolled back; auto-update is off', 'success');
+      } catch (e: any) { showToast(e.message, 'error'); }
+    },
+  });
+  const ago = (iso?: string) => { if (!iso) return ''; const h = Math.round((Date.now() - Date.parse(iso)) / 36e5); return h < 1 ? 'checked just now' : h < 48 ? `checked ${h}h ago` : `checked ${Math.round(h / 24)}d ago`; };
   const del = () => confirmAction({
     title: `Delete /tool/${tool.slug}?`, message: 'The tool is removed. Leads it collected are kept.', isDestructive: true, confirmLabel: 'Delete',
     onConfirm: async () => { try { await lnd.remove(tool.id); onDeleted(); showToast('Deleted', 'success'); } catch (e: any) { showToast(e.message, 'error'); } },
@@ -205,8 +237,9 @@ const ToolRow: React.FC<{ tool: Tool; leads: number; open: boolean; onToggle: ()
       <div className="p-4 flex flex-wrap items-center gap-3">
         <button type="button" onClick={onToggle} className="flex-1 min-w-[12rem] text-left" aria-expanded={open}>
           <p className="font-bold text-white flex items-center gap-2">{tool.title}{open ? <ChevronUp className="w-4 h-4 text-gray-500" /> : <ChevronDown className="w-4 h-4 text-gray-500" />}</p>
-          <p className="text-xs text-gray-400 mt-0.5">/tool/{tool.slug} · {ROLES.find(r => r.id === tool.role)?.label} · v{tool.version}{latest > tool.version ? ` (v${latest} available)` : ''} · {leads} lead{leads === 1 ? '' : 's'}</p>
+          <p className="text-xs text-gray-400 mt-0.5">/tool/{tool.slug} · {ROLES.find(r => r.id === tool.role)?.label} · v{tool.version}{latest > tool.version ? ` (v${latest} available)` : ''}{tool.autoUpdate ? ' · auto-update' : ''}{tool.info?.checkedAt ? ` · ${ago(tool.info.checkedAt)}` : ''} · {leads} lead{leads === 1 ? '' : 's'}</p>
         </button>
+        {tool.info?.unavailable && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-red-500/20 text-red-300" title="The Websim project is private or deleted">Source unavailable</span>}
         <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${tool.status === 'published' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-gray-700 text-gray-200'}`}>{tool.status}</span>
         <a href={`#/tool/${tool.slug}`} target="_blank" rel="noopener noreferrer" className={`${btn} inline-flex items-center gap-1 bg-gray-800 text-gray-200`}><ExternalLink className="w-3.5 h-3.5" />Open</a>
         {tool.status === 'published'
@@ -240,6 +273,11 @@ const ToolRow: React.FC<{ tool: Tool; leads: number; open: boolean; onToggle: ()
               <label><span className={label}>Hand visitors off to</span>
                 <select className={input} value={f.handoff} onChange={set('handoff')}>{HANDOFFS.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select></label>
             </>}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-sm text-gray-300">
+            <label className="inline-flex items-center gap-2"><input type="checkbox" checked={!!tool.autoUpdate} disabled={busy} onChange={e => setAuto(e.target.checked)} />
+              Update automatically when the Websim project publishes a new version</label>
+            {/^Auto-updated/.test(lastNote) && <button type="button" disabled={busy} onClick={rollBack} className="text-xs text-brand-accent hover:underline">Roll back ({lastNote})</button>}
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={save} className={`${btn} bg-brand-accent text-black`}>Save</button>

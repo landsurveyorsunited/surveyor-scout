@@ -6,6 +6,7 @@ import { newId } from '../../utils/resume.ts';
 import { useResume } from '../../hooks/useResume.ts';
 import { Page, Card, SignInGate, inputCls, btnPrimary } from './Page.tsx';
 import { TrashIcon, PlusIcon } from '../icons.tsx';
+import { todayISO, today as localMidnight, parseLocalDate } from '../../utils/today.ts';
 
 interface PDHEntry { id: string; date: string; title: string; provider: string; hours: number; category: string }
 interface PDHLicense { id: string; state: string; type: string; cycleStart: string; renewalDate: string; requiredHours: number }
@@ -13,7 +14,7 @@ interface PDHData { entries: PDHEntry[]; licenses: PDHLicense[] }
 
 const EMPTY: PDHData = { entries: [], licenses: [] };
 const CATEGORIES = ['Technical', 'Ethics', 'Standards of practice', 'State law / rules', 'Business', 'Other'];
-const today = () => new Date().toISOString().slice(0, 10);
+const today = todayISO;
 
 interface Props { user: User | null; isLoading: boolean; onSignIn: () => void }
 
@@ -64,7 +65,7 @@ const PDHTracker: React.FC = () => {
               const start = l.cycleStart || '0000';
               const earned = data.entries.filter((e) => e.date >= start && e.date <= l.renewalDate).reduce((s, e) => s + e.hours, 0);
               const pct = l.requiredHours ? Math.min(100, Math.round((earned / l.requiredHours) * 100)) : 100;
-              const days = Math.ceil((Date.parse(l.renewalDate) - Date.now()) / 864e5);
+              const days = Math.round((parseLocalDate(l.renewalDate).getTime() - localMidnight().getTime()) / 864e5);
               const short = l.requiredHours > earned;
               return (
                 <div key={l.id} className="border border-gray-800 rounded-xl p-3">

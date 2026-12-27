@@ -1,4 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { reportError } from '../services/errorReport.ts';
 
 interface Props {
   children: ReactNode;
@@ -21,6 +22,7 @@ class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Uncaught error:', error, errorInfo);
+    reportError(error, errorInfo?.componentStack || '');
   }
 
   public render() {
@@ -29,7 +31,7 @@ class ErrorBoundary extends Component<Props, State> {
         <div className="min-h-screen flex items-center justify-center bg-brand-primary text-white p-6">
           <div className="max-w-md w-full text-center space-y-4">
             <h1 className="text-3xl font-bold text-brand-accent">App Crashed</h1>
-            <p className="text-gray-400">Something went wrong. Try again, or check the logs.</p>
+            <p className="text-gray-400">Something went wrong, and we've been told about it. Try again.</p>
             <div className="p-4 bg-brand-secondary rounded-lg border border-white/10 text-left overflow-auto max-h-40">
               <code className="text-xs text-red-400">{this.state.error?.toString()}</code>
             </div>

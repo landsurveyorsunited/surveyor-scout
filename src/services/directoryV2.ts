@@ -26,6 +26,7 @@ const qs = (p: SearchParams) => new URLSearchParams(Object.entries({ where: p.wh
   lat: p.lat !== undefined ? String(p.lat) : '', lng: p.lng !== undefined ? String(p.lng) : '', radius: p.radius ? String(p.radius) : '' }).filter(([, v]) => v) as [string, string][]).toString();
 
 export interface WaitStats { firms: number; medianDays: number | null; lowDays: number | null; highDays: number | null; answers: number[]; waitlist: number; total: number }
+export interface ClientInvoice { id: string; number: string; reference?: string; items: { label: string; amount: number }[]; total: number; deposit: number; paid: number; due: number; dueAt: string | null; status: 'sent' | 'partial' | 'paid' | 'void'; note: string; createdAt: string }
 export interface AreaStats { listsArea: number; nearby: number; wait: WaitStats }
 export const directoryV2 = {
   areaStats: (state: string) => api<{ state: string; areaStats: AreaStats }>(`/api/directory/area-stats?state=${encodeURIComponent(state)}`),
@@ -39,7 +40,7 @@ export const directoryV2 = {
   sendInquiry: (key: string, body: any) => api<{ inquiry: any; duplicate?: boolean }>(`/api/firms/${encodeURIComponent(key)}/inquiries`, { body }),
   myInquiries: () => api<{ inquiries: any[] }>('/api/me/inquiries'),
   withdraw: (id: string) => api(`/api/inquiries/${encodeURIComponent(id)}`, { method: 'PATCH', body: { withdraw: true } }),
-  firmInbox: (firmId: string) => api<{ inquiries: any[]; assignable: { userId: string; username: string; role: string }[] }>(`/api/org/${encodeURIComponent(firmId)}/inquiries`),
+  firmInbox: (firmId: string, before?: string | null) => api<{ inquiries: any[]; more?: string | null; assignable: { userId: string; username: string; role: string }[] }>(`/api/org/${encodeURIComponent(firmId)}/inquiries${before ? `?before=${encodeURIComponent(before)}` : ''}`),
   updateInquiry: (id: string, body: any) => api(`/api/inquiries/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
   setCoverage: (firmId: string, areas: any[]) => api<{ coverage: any[] }>(`/api/org/${encodeURIComponent(firmId)}/coverage`, { method: 'PUT', body: { areas } }),
   setIntake: (firmId: string, body: any) => api(`/api/org/${encodeURIComponent(firmId)}/intake`, { method: 'PUT', body }),
@@ -52,6 +53,12 @@ export const directoryV2 = {
   scoutOffers: (firmId: string) => api<{ offers: ScoutOffer[] }>(`/api/org/${encodeURIComponent(firmId)}/scout-offers`),
   claimScout: (id: string, companyId: string) => api<{ claimed: boolean; inquiryId: string }>(`/api/scout/requests/${encodeURIComponent(id)}/claim`, { body: { companyId } }),
   passScout: (id: string, companyId: string) => api(`/api/scout/requests/${encodeURIComponent(id)}/pass`, { body: { companyId } }),
+  // Client invoices: pay through the firm's own Stripe Checkout, then confirm on return.
+  payInvoice: (id: string) => api<{ url?: string; invoice?: ClientInvoice }>(`/api/invoices/${encodeURIComponent(id)}`, { body: { action: 'pay' } }),
+  checkInvoice: (id: string) => api<{ invoice: ClientInvoice }>(`/api/invoices/${encodeURIComponent(id)}`, { body: { action: 'check' } }),
+  // Private .ics feed of the signed-in user's interviews; reset issues a new link.
+  calendarUrl: () => api<{ url: string }>('/api/me/calendar'),
+  resetCalendar: () => api<{ url: string }>('/api/me/calendar', { method: 'POST' }),
 };
 
 export interface ScoutRequest {

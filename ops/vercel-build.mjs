@@ -46,11 +46,36 @@ if (r.status !== 0) { console.error(r.error || 'esbuild failed'); process.exit(1
 const ghCss = join(ROOT, 'src/components/Admin/github/github.css');
 if (existsSync(ghCss)) { mkdirSync(join(OUT, 'src/github'), { recursive: true }); cpSync(ghCss, join(OUT, 'src/github/github.css')); }
 
+// Tailwind: websim uses the in-browser CDN compiler (no build step there). Here we compile the same
+// config once, so visitors get a plain stylesheet instead of a script that builds CSS on their device.
+// If the compiler isn't installed, the CDN script stays and the site still works.
+function compileTailwind() {
+  const bin = [join(ROOT, 'node_modules', '.bin', 'tailwindcss')].find(existsSync) || 'tailwindcss';
+  const typography = [join(ROOT, 'node_modules', '@tailwindcss', 'typography'), process.env.TW_TYPOGRAPHY].find(p => p && existsSync(p));
+  const box = { tailwind: {} };
+  new Function('tailwind', readFileSync(join(ROOT, 'tailwind-config.js'), 'utf8'))(box.tailwind);
+  const cfg = join(OUT, '.tw.config.cjs'), input = join(OUT, '.tw.input.css');
+  writeFileSync(cfg, `module.exports = ${JSON.stringify({ ...box.tailwind.config,
+    content: [join(ROOT, 'index.html'), join(ROOT, 'src/**/*.{ts,tsx,js,jsx}')] })};\n${typography ? `module.exports.plugins = [require(${JSON.stringify(typography)})];\n` : ''}`);
+  writeFileSync(input, '@tailwind base;@tailwind components;@tailwind utilities;');
+  const t = spawnSync(bin, ['-c', cfg, '-i', input, '-o', join(OUT, 'tailwind.css'), '--minify'], { cwd: ROOT, stdio: 'inherit' });
+  rmSync(cfg, { force: true }); rmSync(input, { force: true });
+  if (t.status !== 0 || !typography) { console.warn('Tailwind not compiled (compiler or typography plugin missing); keeping the CDN script.'); return false; }
+  return true;
+}
+const compiled = compileTailwind();
+
 // Point index.html at the bundle; make social-card URLs absolute when the domain is known.
 let html = readFileSync(join(OUT, 'index.html'), 'utf8');
 if (!html.includes('./src/index.tsx')) { console.error('index.html entry script not found'); process.exit(1); }
 html = html.replace('./src/index.tsx', './src/index.js');
-const host = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+if (compiled) {
+  const cdn = '<script src="https://cdn.tailwindcss.com?plugins=typography"></script>\n  <script src="./tailwind-config.js"></script>';
+  if (!html.includes(cdn)) { console.error('Tailwind script tags not found in index.html'); process.exit(1); }
+  // The CDN script appends its styles at the end of <head>, after styles.css; keep that order.
+  html = html.replace(cdn + '\n', '').replace('</head>', '  <link rel="stylesheet" href="./tailwind.css">\n</head>');
+}
+const host = process.env.SITE_URL || 'https://www.surveyorscout.com';
 if (host) html = html.replaceAll('content="./icons/og-image.png"', `content="${host.replace(/\/$/, '')}/icons/og-image.png"`);
 writeFileSync(join(OUT, 'index.html'), html);
 

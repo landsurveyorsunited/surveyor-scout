@@ -82,7 +82,7 @@ export const StartPostingModal: React.FC<Props> = ({ user, onClose, onClaimFirm,
                 <button onClick={onClaimFirm} className="min-h-[40px] px-4 rounded-xl bg-brand-accent text-black text-sm font-extrabold">Find &amp; claim my firm</button>
                 <button onClick={onListFirm} className="min-h-[40px] px-4 rounded-xl bg-gray-800 border border-gray-700 text-white text-sm font-bold">Add my firm</button>
               </div>
-              <p className="text-xs text-gray-400">On a firm’s staff? Ask the owner to invite @{user.slug} from their Employer Hub. Each firm can add up to 3 staff.</p>
+              <p className="text-xs text-gray-400">On a firm’s staff? Ask the owner to invite @{user.slug} from their Employer Hub. Each firm can add up to 10 staff.</p>
             </div>
             <button onClick={() => setPath('recruiter')} className="w-full text-left p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-brand-accent/60 transition-colors">
               <p className="flex items-center gap-2 font-bold text-white"><UserSearch className="w-5 h-5 text-brand-accent" /> I’m a recruiter</p>

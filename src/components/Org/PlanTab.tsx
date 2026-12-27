@@ -29,7 +29,10 @@ export const PlanTab: React.FC<Props> = ({ firmId, firmName, defaultEmail, check
   const [busy, setBusy] = useState<string | null>(null);
   const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
   const [waitOpen, setWaitOpen] = useState<PaidPlan | null>(null);
+  const [planErr, setPlanErr] = useState<{ plan: PaidPlan; text: string } | null>(null);
   const confirmed = useRef(false);
+  // Blocks a second click before the disabled state renders.
+  const inFlight = useRef(false);
 
   const load = useCallback((sync = false) => ownerHub.plan(firmId, sync).then((s) => { setSt(s); setErr(''); }).catch((e: any) => setErr(e?.message || 'Could not load your plan')), [firmId]);
   useEffect(() => { load(true); }, [load]);
@@ -53,19 +56,23 @@ export const PlanTab: React.FC<Props> = ({ firmId, firmName, defaultEmail, check
   const f = features(st.headStartMinutes);
 
   const upgrade = async (plan: PaidPlan) => {
-    setBusy(plan); setMsg(null); setFallbackUrl(null);
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(plan); setMsg(null); setPlanErr(null); setFallbackUrl(null);
     try {
       const url = await openExternal(() => ownerHub.checkout(firmId, { plan, email: defaultEmail || undefined }));
       if (url) setFallbackUrl(url);
       else setMsg({ tone: 'info', text: 'Checkout opened in a new tab. Come back here when you have paid.' });
-    } catch (e: any) { setMsg({ tone: 'error', text: e?.message || 'Could not start checkout' }); }
-    finally { setBusy(null); }
+    } catch (e: any) { setPlanErr({ plan, text: e?.message || 'Could not start checkout' }); }
+    finally { inFlight.current = false; setBusy(null); }
   };
   const manage = async () => {
-    setBusy('billing'); setMsg(null); setFallbackUrl(null);
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy('billing'); setMsg(null); setPlanErr(null); setFallbackUrl(null);
     try { const url = await openExternal(() => ownerHub.billing(firmId)); if (url) setFallbackUrl(url); }
     catch (e: any) { setMsg({ tone: 'error', text: e?.message || 'Could not open billing' }); }
-    finally { setBusy(null); }
+    finally { inFlight.current = false; setBusy(null); }
   };
 
   return (
@@ -93,11 +100,14 @@ export const PlanTab: React.FC<Props> = ({ firmId, firmName, defaultEmail, check
                     <>
                       {state.renewsAt && <p className="text-xs text-gray-400">{state.cancelAtPeriodEnd ? 'Ends' : 'Renews'} {fmtDate(state.renewsAt)}</p>}
                       {state.pastDue && <p className="text-xs text-amber-300">The last payment failed. Update your card to keep {NAMES[paid]}.</p>}
-                      {st.canChange && state.manageable && <button className={`${btnSecondary} w-full`} disabled={!!busy} onClick={manage}>{busy === 'billing' ? 'Opening…' : 'Manage billing'}</button>}
                     </>
                   ) : st.checkoutAvailable ? (
-                    st.canChange ? <button className={`${btnPrimary} w-full`} disabled={!!busy} onClick={() => upgrade(paid)}>{busy === paid ? 'Opening checkout…' : `Upgrade to ${NAMES[paid]}`}</button>
-                      : <p className="text-xs text-gray-400">Ask an owner or manager to upgrade.</p>
+                    st.canChange ? (
+                      <>
+                        <button className={`${btnPrimary} w-full`} disabled={!!busy} onClick={() => upgrade(paid)}>{busy === paid ? 'Opening checkout…' : `Upgrade to ${NAMES[paid]}`}</button>
+                        {planErr?.plan === paid && <Notice tone="error">{planErr.text}</Notice>}
+                      </>
+                    ) : <p className="text-xs text-gray-400">Ask an owner or manager to upgrade.</p>
                   ) : st.waitlist.includes(paid) ? (
                     <Notice tone="success">You're on the waiting list.</Notice>
                   ) : waitOpen === paid ? (
@@ -106,6 +116,8 @@ export const PlanTab: React.FC<Props> = ({ firmId, firmName, defaultEmail, check
                   ) : st.canChange ? (
                     <button className={`${btnSecondary} w-full`} onClick={() => setWaitOpen(paid)}>Join the waiting list</button>
                   ) : null}
+                  {/* Billing stays reachable after a lapse or cancel, for invoices and card updates. */}
+                  {st.canChange && state?.manageable && <button className={`${btnSecondary} w-full`} disabled={!!busy} onClick={manage}>{busy === 'billing' ? 'Opening…' : 'Manage billing'}</button>}
                 </div>
               )}
             </section>

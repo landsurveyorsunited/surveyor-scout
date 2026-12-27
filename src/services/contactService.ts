@@ -59,7 +59,11 @@ export const contactService = {
         }
     },
 
-    sendMessage: async (message: Omit<ContactMessage, 'id' | 'createdAt' | 'status'>): Promise<ContactMessage> => {
+    /**
+     * `hp` is the form's hidden honeypot field (bots fill it; the server then quietly drops the message).
+     * Resolves with `queued: true` when offline: the message is kept on this device and sent once back online.
+     */
+    sendMessage: async (message: Omit<ContactMessage, 'id' | 'createdAt' | 'status'>, opts: { hp?: string } = {}): Promise<ContactMessage & { queued?: boolean }> => {
         const localFallback: ContactMessage = {
             ...message,
             id: `local_msg_${Date.now()}`,
@@ -68,13 +72,13 @@ export const contactService = {
         };
 
         if (typeof navigator !== 'undefined' && !navigator.onLine) {
-            saveToLocalOutbox(localFallback);
-            return localFallback;
+            if (!opts.hp) saveToLocalOutbox(localFallback);
+            return { ...localFallback, queued: true };
         }
 
         // Sent through the backend so signed-out visitors can reach a firm too. Only report
         // success once the server has stored the message.
-        const res = await api<{ id: string }>('/api/contact', { method: 'POST', body: message });
+        const res = await api<{ id: string }>('/api/contact', { method: 'POST', body: { ...message, hp: opts.hp || '' } });
         return {
             ...message,
             id: res.id,

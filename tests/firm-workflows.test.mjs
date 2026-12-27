@@ -20,7 +20,8 @@ test('trust, membership periods, pipeline, analytics and paginated directory',as
   async function request(path,method='GET',body,user='owner'){
     const headers={'Content-Type':'application/json'};
     if(user){headers['x-websim-user-id']=user;headers['x-websim-username']=user;}
-    if(user==='admin')headers['x-websim-user-role']='admin';
+    if(user==='admin')headers['x-websim-user-role']='owner';
+    if(user==='collab'){headers['x-websim-user-role']='admin';}
     const r=await server.fetch(new Request('https://example.test'+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)})}),env);
     const text=await r.text();let data;try{data=JSON.parse(text);}catch{data=text;}
     return {status:r.status,body:data,headers:r.headers};

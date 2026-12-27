@@ -31,6 +31,9 @@ export const ReviewSystem: React.FC<ReviewSystemProps> = ({
 }) => {
   const [reviews, setReviews] = useState<Review[]>(initialReviews);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string>('');
+  const [reloadTick, setReloadTick] = useState(0);
+  const [reportError, setReportError] = useState<string>('');
   const [showForm, setShowForm] = useState<boolean>(defaultOpenForm);
   const [sortBy, setSortBy] = useState<'newest' | 'highest' | 'lowest'>('newest');
   const [starFilter, setStarFilter] = useState<number>(0);
@@ -72,11 +75,15 @@ export const ReviewSystem: React.FC<ReviewSystemProps> = ({
   useEffect(() => {
     let active = true;
     setIsLoading(true);
+    setLoadError('');
     reviewService
-      .getReviews(companyId)
+      .getReviews(companyId, { throwOnError: true })
       .then((fetched) => {
         if (!active) return;
         setReviews(fetched);
+      })
+      .catch((e) => {
+        if (active) setLoadError((e as Error)?.message || 'Could not load reviews.');
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -84,7 +91,7 @@ export const ReviewSystem: React.FC<ReviewSystemProps> = ({
     return () => {
       active = false;
     };
-  }, [companyId]);
+  }, [companyId, reloadTick]);
 
   const averageRating = useMemo(() => {
     if (reviews.length === 0) return 0;
@@ -140,6 +147,7 @@ export const ReviewSystem: React.FC<ReviewSystemProps> = ({
 
   const handleSubmitReport = async (review: Review) => {
     setIsSubmittingReport(true);
+    setReportError('');
     try {
       await reviewService.reportReview(
         companyId,
@@ -151,6 +159,8 @@ export const ReviewSystem: React.FC<ReviewSystemProps> = ({
       );
       setReportedIds((prev) => new Set(prev).add(review.id));
       setReportingReviewId(null);
+    } catch (e) {
+      setReportError((e as Error)?.message || 'Could not send your report. Please try again.');
     } finally {
       setIsSubmittingReport(false);
     }
@@ -304,9 +314,15 @@ export const ReviewSystem: React.FC<ReviewSystemProps> = ({
       </div>
 
       {/* Review List */}
+      {loadError && !isLoading && (
+        <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-red-950/50 border border-red-700/60 text-red-200 text-sm" role="alert">
+          <span className="flex-1">Could not load reviews: {loadError}</span>
+          <button type="button" onClick={() => setReloadTick((t) => t + 1)} className="underline font-bold">Retry</button>
+        </div>
+      )}
       {isLoading && reviews.length === 0 ? (
         <div className="py-10 text-center text-sm text-gray-400">Loading reviews...</div>
-      ) : visibleReviews.length === 0 ? (
+      ) : loadError && reviews.length === 0 ? null : visibleReviews.length === 0 ? (
         <div className="bg-gray-900/50 border border-gray-800 rounded-xl p-8 text-center">
           <p className="text-gray-300 font-semibold">
             {starFilter > 0
@@ -359,7 +375,7 @@ export const ReviewSystem: React.FC<ReviewSystemProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setReportingReviewId(isReporting ? null : review.id);
+                        setReportingReviewId(isReporting ? null : review.id); setReportError('');
                         setSelectedReportReason(REPORT_REASONS[0]);
                       }}
                       className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-amber-400 transition-colors px-2 py-1 rounded-md hover:bg-gray-800/80"
@@ -445,13 +461,14 @@ export const ReviewSystem: React.FC<ReviewSystemProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setReportingReviewId(null)}
+                          onClick={() => { setReportingReviewId(null); setReportError(''); }}
                           className="h-9 px-3 rounded-lg text-xs text-gray-400 hover:text-white"
                         >
                           Cancel
                         </button>
                       </div>
                     </div>
+                    {reportError && <p className="text-xs text-red-400" role="alert">{reportError}</p>}
                   </div>
                 )}
               </article>

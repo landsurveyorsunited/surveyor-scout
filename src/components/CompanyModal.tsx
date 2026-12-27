@@ -13,6 +13,7 @@ import { bookingService } from '../services/bookingService.ts';
 import { contactService } from '../services/contactService.ts';
 import { VerificationModal } from './VerificationModal.tsx';
 import { ContactSurveyorModal } from './ContactSurveyorModal.tsx';
+import { QuoteRequestDialog } from './Directory/QuoteRequestDialog.tsx';
 import { FirmLogo, logoToDataUrl } from './FirmLogo.tsx';
 import { Sheet } from './ui/Sheet.tsx';
 import { useIsPhone } from '../hooks/useBreakpoint.ts';
@@ -82,6 +83,7 @@ const ShareMenu: React.FC<{ company: Company; onClose: () => void; up?: boolean 
 
 interface CompanyModalProps {
   company: Company | null;
+  onSignIn?: () => void;
   user: User | null;
   onClose: () => void;
   onDataChange: () => void;
@@ -1046,7 +1048,7 @@ const AboutUsTab: React.FC<{ company: Company; isEditable: boolean; onUpdate: (d
     );
 };
 
-export const CompanyModal: React.FC<CompanyModalProps> = ({ company, user, onClose, onDataChange, isFavorite, onToggleFavorite, onClaimCompany, onApply, onViewJobs, defaultTab, showReviewFormOnLoad }) => {
+export const CompanyModal: React.FC<CompanyModalProps> = ({ company, user, onClose, onSignIn, onDataChange, isFavorite, onToggleFavorite, onClaimCompany, onApply, onViewJobs, defaultTab, showReviewFormOnLoad }) => {
   const isPhone = useIsPhone();
   const [activeTab, setActiveTab] = useState<any>(defaultTab || 'info');
   const [showShareMenu, setShowShareMenu] = useState(false);
@@ -1290,12 +1292,17 @@ export const CompanyModal: React.FC<CompanyModalProps> = ({ company, user, onClo
           />
       )}
 
-      <ContactSurveyorModal
-        company={company}
-        isOpen={showContactModal}
-        onClose={() => setShowContactModal(false)}
-        user={user}
-      />
+      {/* Firms that take requests get the tracked quote flow; others keep the contact sheet. */}
+      {showContactModal && company?.inquiryDelivery === 'inbox' ? (
+        <QuoteRequestDialog firm={{ id: company.id, name: company.name }} onClose={() => setShowContactModal(false)} onSignIn={onSignIn || (() => {})} />
+      ) : (
+        <ContactSurveyorModal
+          company={company}
+          isOpen={showContactModal}
+          onClose={() => setShowContactModal(false)}
+          user={user}
+        />
+      )}
     </>
   );
 };

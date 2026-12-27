@@ -50,12 +50,16 @@ export const reviewService = {
     return result.status === 'published' ? result.review : null;
   },
 
-  /** Published reviews for a firm (plus the visitor's own pending one). */
-  getReviews: async (companyId: string): Promise<Review[]> => {
+  /**
+   * Published reviews for a firm (plus the visitor's own pending one).
+   * Pass `throwOnError` to tell a failed load apart from "no reviews"; otherwise a failure resolves to [].
+   */
+  getReviews: async (companyId: string, opts: { throwOnError?: boolean } = {}): Promise<Review[]> => {
     try {
       const res = await api<{ reviews: Review[] }>(`/api/companies/${encodeURIComponent(companyId)}/reviews`);
       return res.reviews.map((r) => ({ ...r, status: r.status === 'pending' ? 'pending_manual_review' : 'published' }));
-    } catch {
+    } catch (err) {
+      if (opts.throwOnError) throw err;
       return [];
     }
   },

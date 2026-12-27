@@ -16,11 +16,15 @@ export const RecruiterPipeline: React.FC<{ orgId: string; jobs: AgencyJob[] | nu
   const [data, setData] = useState<{ cards: Card[]; stages: string[] } | null>(null);
   const [err, setErr] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  // A refused action (403/409 from the server) shows on the card it was for; `n` remounts the card's inputs so they revert.
+  const [cardErr, setCardErr] = useState<{ key: string; text: string; n: number } | null>(null);
   const load = useCallback(() => recruiterApi.pipeline(orgId, jobId || undefined).then(setData).catch((e) => setErr(e.message)), [orgId, jobId]);
   useEffect(() => { setData(null); load(); }, [load]);
   const act = async (c: Card, body: Record<string, any>) => {
-    setErr('');
-    try { await recruiterApi.act(orgId, { jobId: c.jobId, userId: c.talent.userId, ...body } as any); await load(); } catch (e: any) { setErr(e.message); }
+    const key = `${c.jobId}:${c.talent.userId}`;
+    setErr(''); setCardErr(null);
+    try { await recruiterApi.act(orgId, { jobId: c.jobId, userId: c.talent.userId, ...body } as any); await load(); }
+    catch (e: any) { setCardErr((p) => ({ key, text: e?.message || 'Could not update the pipeline', n: (p?.n || 0) + 1 })); }
   };
   if (!jobs || !data) return err ? <Notice tone="error">{err}</Notice> : <LoadingBlock label="Loading pipeline" />;
   const stages = data.stages.filter((s) => s !== 'matched');
@@ -50,9 +54,12 @@ export const RecruiterPipeline: React.FC<{ orgId: string; jobs: AgencyJob[] | nu
                           </p>
                         </button>
                         {open === key && (
-                          <div className="mt-2 space-y-2">
+                          <div key={cardErr?.key === key ? cardErr.n : 0} className="mt-2 space-y-2">
+                            {cardErr?.key === key && <Notice tone="error">{cardErr.text}</Notice>}
                             <label className="block text-xs text-gray-400">Stage
                               <select className={`${inputCls} mt-0.5`} value={c.stage} onChange={(e) => act(c, { action: 'stage', stage: e.target.value })}>
+                                {/* Shortlisted cards sit in 'matched', which is not a stage you move people to. */}
+                                {c.stage === 'matched' && <option value="matched" disabled>{STAGE_LABEL.matched || 'Matched'}</option>}
                                 {stages.map((x) => <option key={x} value={x}>{STAGE_LABEL[x]}</option>)}
                               </select>
                             </label>

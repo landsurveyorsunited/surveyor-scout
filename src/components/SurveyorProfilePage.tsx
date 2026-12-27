@@ -24,9 +24,9 @@ class MapGuard extends React.Component<{ children: React.ReactNode }, { failed: 
 }
 import { ReviewSystem } from './Reviews/ReviewSystem.tsx';
 import { QuoteRequestDialog } from './Directory/QuoteRequestDialog.tsx';
+import { replyLine } from '../utils/replyLine.ts';
 import { FirmServicesCareers } from './Directory/FirmServicesCareers.tsx';
 import { LinkedInShareModal } from './LinkedInShareModal.tsx';
-import { exportSurveyorProfileToPDF } from '../utils/pdfExport.ts';
 import { normalizeStateToName } from '../utils/usStates.ts';
 import { StateFlag } from './StateFlag.tsx';
 import { FirmLogo } from './FirmLogo.tsx';
@@ -216,7 +216,9 @@ export const SurveyorProfilePage: React.FC<SurveyorProfilePageProps> = ({
     reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const handlePrintToPDF = () => {
+  const handlePrintToPDF = async () => {
+    // The PDF library is large, so it loads only when someone exports.
+    const { exportSurveyorProfileToPDF } = await import('../utils/pdfExport.ts');
     exportSurveyorProfileToPDF(company, {
       rating: liveRating,
       reviewCount: liveReviewCount,
@@ -492,6 +494,10 @@ export const SurveyorProfilePage: React.FC<SurveyorProfilePageProps> = ({
             )}
             <AskMarvinButton context={{ kind: 'firm', id: company.id, label: company.name }} />
           </div>
+          {/* Typical reply time, from this firm's last 180 days of requests (shown once there are 3). */}
+          {canMessage && (company as any).reply && (
+            <p className="mt-2 text-xs text-gray-400">{replyLine((company as any).reply)}</p>
+          )}
 
           {!company.claimedByUserId && (
             <p className="text-xs text-gray-400">

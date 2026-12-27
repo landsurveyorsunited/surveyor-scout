@@ -177,7 +177,7 @@ function harness(){
     const r=await server.fetch(new Request('https://example.test'+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)})}),env);return {status:r.status,body:await r.json().catch(()=>null)};};
   return {db,req};
 }
-const lp=(n,extra={})=>({title:`P${n}`,purpose:'fence-install',geo:{state:'CO',city:`Town${n}`},template:'neighborly',layout:'quote-funnel',toolSlug:'',notes:'',page:{blocks:[],meta:{title:`T${n}`,description:'D'},facts:{place:`Town${n}, CO`,stateName:'Colorado'}},...extra});
+const lp=(n,extra={})=>({title:`P${n}`,purpose:'fence-install',geo:{state:'CO',city:`Town${n}`},template:'neighborly',layout:'quote-funnel',toolSlug:'',notes:'',page:{blocks:[],meta:{title:`T${n}`,description:'D'},facts:{place:`Town${n}, CO`,stateName:'Colorado'},checked:true},reviewer:'Pat Lee, PLS',...extra});
 
 test('the shortened schema expands to plain SQL and creates the landing tables', ()=>{
   assert.ok(!schema.includes('~'));
@@ -228,6 +228,18 @@ test('no more than 20 new landing pages publish in a week; edits to live pages a
   assert.equal(blocked.status,429); assert.match(blocked.body.error,/20 new pages a week/);
   assert.equal((await req(`/api/lnd/${ids[0]}`,'PATCH',{data:lp(0,{title:'edited'})},'admin')).status,200);
   assert.equal((await req(`/api/lnd/${ids[0]}`,'PATCH',{status:'published'},'admin')).status,200,'republishing a live page is not a new page');
+  // Taking a page down and putting it back up this week doesn't use another slot.
+  assert.equal((await req(`/api/lnd/${ids[1]}`,'PATCH',{status:'draft'},'admin')).status,200);
+  assert.equal((await req(`/api/lnd/${ids[1]}`,'PATCH',{status:'published'},'admin')).status,200,'republishing after unpublishing');
+});
+
+test('the server re-checks the publish checklist', async()=>{
+  const {req}=harness();
+  const bare=(n)=>({...lp(n),reviewer:'',page:{...lp(n).page,checked:false}});
+  const id=(await req('/api/lnd','POST',{kind:'lp',slug:'unchecked-co',data:bare(1)},'admin')).body.item.id;
+  const r=await req(`/api/lnd/${id}`,'PATCH',{status:'published'},'admin');
+  assert.equal(r.status,422); assert.match(r.body.error,/checklist/);
+  assert.equal((await req(`/api/lnd/${id}`,'PATCH',{status:'published',data:lp(1)},'admin')).status,200,'publishes once the checklist passes');
 });
 
 test('version history keeps 30 edits', async()=>{

@@ -9,8 +9,8 @@ export type Status = 'draft' | 'published';
 export type Handoff = 'directory' | 'find' | 'jobs';
 
 export interface ToolSettings { headline: string; subhead: string; cta: string; projectType: string; handoff: Handoff; height: number; page: string }
-export interface ToolInfo { entry?: string; hasServer?: boolean; fileCount?: number; htmlPages?: string[]; owner?: string | null; latestVersion?: number }
-export interface ToolData { title: string; description: string; role: ToolRole; projectId: string; version: number; settings: ToolSettings; sourceUrl: string; info: ToolInfo }
+export interface ToolInfo { entry?: string; hasServer?: boolean; fileCount?: number; htmlPages?: string[]; owner?: string | null; latestVersion?: number; checkedAt?: string; unavailable?: boolean }
+export interface ToolData { title: string; description: string; role: ToolRole; projectId: string; version: number; settings: ToolSettings; sourceUrl: string; info: ToolInfo; autoUpdate?: boolean }
 export interface Tool extends ToolData { id: string; slug: string; status: Status; at?: string }
 
 export type LpFacts = Facts;
@@ -49,6 +49,8 @@ export const lnd = {
   create: async (kind: 'tool' | 'lp', slug: string, data: ToolData | LpData) => flat((await api<{ item: Item<any> }>('/api/lnd', { body: { kind, slug, data } })).item),
   update: async (id: string, body: { slug?: string; status?: Status; data?: unknown; note?: string; restore?: number }) => flat((await api<{ item: Item<any> }>(`/api/lnd/${id}`, { method: 'PATCH', body })).item),
   remove: (id: string) => api(`/api/lnd/${id}`, { method: 'DELETE' }),
+  /** Server-side check of every tool's Websim project for a newer version (auto-updates where switched on). */
+  resync: () => api<{ tools: { slug: string; version: number; latestVersion: number; unavailable: boolean; updated: boolean; error?: string }[] }>('/api/admin/tools/resync', { method: 'POST' }),
   versions: (id: string) => api<{ versions: { note: string; at: string }[] }>(`/api/lnd/${id}`),
   setOn: (on: boolean) => api('/api/lnd/switch', { body: { on } }),
   async get<T>(kind: 'tool' | 'lp', slug: string): Promise<{ redirect?: string; item?: T }> {

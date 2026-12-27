@@ -12,6 +12,8 @@ import { contactService } from '../../services/contactService.ts';
 import { applicationService } from '../../services/applicationService.ts';
 import { MessageDialog } from '../Career/MessageDialog.tsx';
 import { jobService } from '../../services/jobService.ts';
+import { api } from '../../services/api.ts';
+import { companies as companyCache, notifyCompaniesChanged } from '../../services/database.ts';
 import { companyService } from '../../services/companyService.ts';
 import { ownerService, OwnerFeedItem } from '../../services/ownerService.ts';
 import { OwnerActivity } from './OwnerActivity.tsx';
@@ -119,6 +121,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({
 
   // Inline Job Creator state
   const [showJobForm, setShowJobForm] = useState(false);
+  const [jobFormError, setJobFormError] = useState<{ error: string; problems: string[] } | null>(null);
   const [jobForm, setJobForm] = useState({
     title: '',
     location: company ? `${company.address.city}, ${company.address.state}` : '',
@@ -347,7 +350,8 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({
       .replace(/\s+/g, '-');
     if (saving) return;
     setSaving(true);
-    const saved = await jobService.addJob(company.id, {
+    setJobFormError(null);
+    const jobData = {
       title: jobForm.title.trim(),
       location: jobForm.location.trim() || `${company.address.city}, ${company.address.state}`,
       salaryRange: jobForm.salaryRange.trim() || 'Competitive',
@@ -362,9 +366,18 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({
         .filter(Boolean),
       description: jobForm.description.trim(),
       slug: `${generatedSlug}-${Date.now()}`,
-      status: 'active',
-    });
-    setSaving(false);
+      status: 'active' as const,
+    };
+    // Posted directly (not via jobService.addJob) so a 422 review refusal keeps its full problem list.
+    let saved: Job | null = null;
+    try {
+      saved = (await api<{ job: Job }>(`/api/companies/${encodeURIComponent(company.id)}/jobs`, { body: jobData })).job;
+      const cached = companyCache.find((c) => c.id === company.id);
+      if (cached) { cached.jobs = [saved, ...cached.jobs]; notifyCompaniesChanged(); }
+    } catch (error: any) {
+      const problems: string[] = Array.isArray(error?.details?.problems) ? error.details.problems : [];
+      setJobFormError({ error: error?.message || 'Could not publish the job.', problems: problems.filter((p) => p && p !== error?.message) });
+    } finally { setSaving(false); }
     if (!saved) return;
     setShowJobForm(false);
     setJobForm((prev) => ({ ...prev, title: '', description: '' }));
@@ -718,7 +731,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => setShowJobForm(!showJobForm)}
+              onClick={() => { setShowJobForm(!showJobForm); setJobFormError(null); }}
               className="min-h-[44px] px-4 py-2 rounded-xl bg-brand-accent hover:bg-orange-400 text-black font-extrabold text-sm flex items-center gap-2 self-start sm:self-auto"
             >
               <PlusIcon className="w-4 h-4" /> {showJobForm ? 'Cancel New Job' : 'Create Surveying Role'}
@@ -835,6 +848,12 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({
                   className="w-full mt-1 bg-gray-900 border border-gray-700 rounded-xl p-3 text-sm text-white"
                 />
               </div>
+              {jobFormError && (
+                <div role="alert" className="p-3 rounded-xl bg-red-900/30 text-red-300 text-sm">
+                  <p className="font-semibold">{jobFormError.error}</p>
+                  {jobFormError.problems.length > 0 && <ul className="mt-1 list-disc pl-5 space-y-0.5">{jobFormError.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+                </div>
+              )}
               <div className="flex justify-end gap-2">
                 <button
                   type="button"

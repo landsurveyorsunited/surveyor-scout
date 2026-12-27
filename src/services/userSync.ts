@@ -25,7 +25,10 @@ export type SyncedKey = typeof SYNCED_KEYS[number];
 export const USER_DATA_EVENT = 'scout:userdata';
 
 const DIRTY_KEY = 'surveyorScout_sync_dirty';
+/** Which account the synced copies in localStorage belong to (set after a successful pull). */
+const OWNER_KEY = 'ss.syncOwner';
 let signedIn = false;
+let currentUserId: string | null = null;
 let pulling: Promise<void> | null = null;
 const timers = new Map<string, number>();
 
@@ -61,6 +64,22 @@ function merge(local: any, remote: any): any {
   return local; // the change made on this device is the newest
 }
 
+const readOwner = (): string | null => { try { return localStorage.getItem(OWNER_KEY); } catch { return null; } };
+const writeOwner = (id: string | null) => {
+  try { if (id) localStorage.setItem(OWNER_KEY, id); else localStorage.removeItem(OWNER_KEY); } catch { /* storage full */ }
+};
+
+/** Drops this device's copies of every synced key (another account's data, or after sign-out). */
+function clearLocalCopies() {
+  for (const t of timers.values()) window.clearTimeout(t);
+  timers.clear();
+  const present = SYNCED_KEYS.filter((k) => { try { return localStorage.getItem(k) != null; } catch { return false; } });
+  for (const k of SYNCED_KEYS) { try { localStorage.removeItem(k); } catch { /* ignore */ } }
+  writeDirty([]);
+  writeOwner(null);
+  if (present.length) window.dispatchEvent(new CustomEvent(USER_DATA_EVENT, { detail: present }));
+}
+
 async function upload(key: string) {
   const value = readLocal(key);
   await api(`/api/userdata/${encodeURIComponent(key)}`, { method: 'PUT', body: { value: value ?? null } });
@@ -80,8 +99,17 @@ export const userSync = {
 
   /** Call when the signed-in user changes. Pass null on sign-out. */
   start(userId: string | null): Promise<void> {
+    const previous = currentUserId;
+    currentUserId = userId;
     signedIn = !!userId;
-    if (!userId) return Promise.resolve();
+    // Signed out in this tab: don't leave this account's résumé and tracker on a shared device.
+    if (!userId) { if (previous) clearLocalCopies(); return Promise.resolve(); }
+    // The local copies belong to someone else (shared PC): never upload them into this account.
+    const owner = readOwner();
+    if (owner && owner !== userId) clearLocalCopies();
+    // With no recorded owner (data typed while signed out, or saved before owners were recorded),
+    // only changes made on this device and never uploaded are adopted by this account.
+    const adoptAll = owner === userId;
     if (pulling) return pulling;
     pulling = (async () => {
       try {
@@ -92,7 +120,7 @@ export const userSync = {
           const local = readLocal(key);
           const hasRemote = Object.prototype.hasOwnProperty.call(data, key) && data[key] !== null;
           if (!hasRemote) {
-            if (local !== undefined) await upload(key).catch(() => {});
+            if (local !== undefined && (adoptAll || dirty.has(key))) await upload(key).catch(() => {});
             continue;
           }
           const next = dirty.has(key) ? merge(local, data[key]) : data[key];
@@ -102,6 +130,7 @@ export const userSync = {
           }
           if (dirty.has(key)) await upload(key).catch(() => {});
         }
+        if (currentUserId === userId) writeOwner(userId);
         if (changed.length) window.dispatchEvent(new CustomEvent(USER_DATA_EVENT, { detail: changed }));
       } catch (e) {
         console.warn('Could not load your saved data from the server; using this device\'s copy.', e);

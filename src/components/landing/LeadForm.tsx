@@ -49,6 +49,7 @@ export const LeadForm: React.FC<LeadFormProps> = ({ source, projectType, default
     try {
       const r = await lnd.lead({
         kind: source.kind, slug: source.slug, projectType, timing: f.timing, message: f.message, consent: f.consent, utm: readUtm(),
+        hp: (e.currentTarget as HTMLFormElement).elements.namedItem('hp') ? ((e.currentTarget as HTMLFormElement).elements.namedItem('hp') as HTMLInputElement).value : '',
         site: { city, zip, state: f.state }, contact: { name: f.name, email: f.email, phone: f.phone },
       });
       const q = zip || (city ? `${city}, ${f.state}` : f.state);
@@ -99,6 +100,8 @@ export const LeadForm: React.FC<LeadFormProps> = ({ source, projectType, default
         <input type="checkbox" className="mt-1" checked={f.consent} onChange={set('consent')} />
         <span>Licensed surveyors may contact me about this request.</span>
       </label>
+      {/* Spam trap: people never see or fill this; bots that fill every field are quietly ignored. */}
+      <input name="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" defaultValue="" style={{ position: 'absolute', left: '-9999px', width: 1, height: 1 }} />
       {error && <p className="sm:col-span-2 text-sm text-red-400" role="alert">{error}</p>}
       <button type="submit" disabled={busy} className={`sm:col-span-2 h-12 rounded-lg font-bold disabled:opacity-60 ${t.button}`}>{busy ? 'Sending…' : button || 'Request a survey'}</button>
     </form>

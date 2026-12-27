@@ -14,8 +14,8 @@ import {
   LayoutGridIcon,
 } from './icons.tsx';
 import { getCardStyle } from '../utils/gradients.ts';
-import { exportSurveyorsToPDF } from '../utils/pdfExport.ts';
 import { ContactSurveyorModal } from './ContactSurveyorModal.tsx';
+import { QuoteRequestDialog } from './Directory/QuoteRequestDialog.tsx';
 import { FeaturedSurveyors } from './FeaturedSurveyors.tsx';
 import { US_STATES } from '../utils/usStates.ts';
 import { FirmLogo } from './FirmLogo.tsx';
@@ -26,6 +26,8 @@ const t = (key: string) => i18n.t(key);
 
 interface SurveyorListProps {
   companies: Company[];
+  /** Opens sign-in; quote requests from claimed firms need an account so replies can be tracked. */
+  onSignIn?: () => void;
   isLoading?: boolean;
   featuredSurveyors?: Company[];
   searchTerm: string;
@@ -384,6 +386,7 @@ const SurveyorCard: React.FC<{
 
 export const SurveyorList: React.FC<SurveyorListProps> = ({
   companies,
+  onSignIn,
   isLoading,
   featuredSurveyors,
   searchTerm,
@@ -487,7 +490,9 @@ export const SurveyorList: React.FC<SurveyorListProps> = ({
     onRadiusFilterChange('all');
   };
 
-  const handleDownloadPDF = () => {
+  const handleDownloadPDF = async () => {
+    // The PDF library is large, so it loads only when someone exports.
+    const { exportSurveyorsToPDF } = await import('../utils/pdfExport.ts');
     exportSurveyorsToPDF(companies, {
       searchTerm,
       stateFilter,
@@ -1182,12 +1187,18 @@ export const SurveyorList: React.FC<SurveyorListProps> = ({
           </div>
         )}
 
-        <ContactSurveyorModal
-          company={contactCompany}
-          isOpen={!!contactCompany}
-          onClose={() => setContactCompany(null)}
-          user={user}
-        />
+        {/* Firms that take requests get the tracked quote flow (it shows up in My requests);
+            the others keep the contact sheet, which explains they haven't claimed their listing yet. */}
+        {contactCompany?.inquiryDelivery === 'inbox' ? (
+          <QuoteRequestDialog firm={{ id: contactCompany.id, name: contactCompany.name }} onClose={() => setContactCompany(null)} onSignIn={onSignIn || (() => {})} />
+        ) : (
+          <ContactSurveyorModal
+            company={contactCompany}
+            isOpen={!!contactCompany}
+            onClose={() => setContactCompany(null)}
+            user={user}
+          />
+        )}
       </div>
     </div>
   );

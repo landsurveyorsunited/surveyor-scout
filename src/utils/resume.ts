@@ -1,139 +1,10 @@
 import jsPDF from 'jspdf';
+import { licenseLabel, splitList, type ResumeLicense, type ResumeData, type ResumeBody, type ResumeLayout } from './resumeBasics.ts';
 
-export interface ResumeJob { id: string; title: string; company: string; location: string; start: string; end: string; details: string }
-export interface ResumeSchool { id: string; school: string; degree: string; year: string; note?: string }
-export interface ResumeProject { id: string; name: string; client: string; type: string; size: string }
-export interface ResumeLicense { id: string; type: string; state: string; number: string; expiry: string }
+export * from './resumeBasics.ts';
 
-/** A named copy of the résumé tailored to one job (summary, bullets and skill order changed). */
-export interface TailoredVersion {
-  id: string; jobTitle: string; company: string; createdAt: number;
-  /** Plain-text notes kept for older saved versions. */
-  text: string;
-  jobId?: string;
-  name?: string;
-  resume?: ResumeBody;
-  missing?: string[];
-}
-
-export type ResumeLayout = 'classic' | 'compact';
-
-/** How the designed template looks: accent colour, tighter spacing, and sections left out. */
-export interface ResumeTheme { accent?: string; dense?: boolean; hide?: string[] }
-
-/** Who sees each part of the résumé on the profile page. Contact details are never public. */
-export type Audience = 'public' | 'employers' | 'private';
-export const PROFILE_SECTIONS = ['basics', 'summary', 'experience', 'licenses', 'skills', 'education', 'contact'] as const;
-export type ProfileSection = typeof PROFILE_SECTIONS[number];
-export type Visibility = Record<ProfileSection, Audience>;
-export const AUDIENCE_LABEL: Record<Audience, string> = { public: 'Public', employers: 'Employers only', private: 'Only me' };
-
-/** Mirrors the server: older résumés follow the old "visible to employers" switch. */
-export function visibilityOf(r: Pick<ResumeData, 'visibility'>, legacyTalentVisible = false): Visibility {
-  const out = {} as Visibility;
-  for (const k of PROFILE_SECTIONS) {
-    let a: Audience = r.visibility ? (r.visibility as any)[k] : (legacyTalentVisible && ['basics', 'summary', 'licenses', 'skills'].includes(k) ? 'employers' : 'private');
-    if (!['public', 'employers', 'private'].includes(a)) a = 'private';
-    if (k === 'contact' && a === 'public') a = 'employers';
-    out[k] = a;
-  }
-  return out;
-}
-
-export interface ResumeData {
-  name: string; headline: string; email: string; phone: string; city: string; state: string;
-  summary: string; licenses: ResumeLicense[]; skills: string; equipment: string; software: string; certifications: string;
-  experienceYears: string; lookingFor: string;
-  experience: ResumeJob[]; education: ResumeSchool[];
-  tailored: TailoredVersion[];
-  layout?: ResumeLayout;
-  /** Designed template shown on the profile and printed (see utils/resumeTemplates.ts). */
-  template?: string;
-  theme?: ResumeTheme;
-  /** ", PhD, RPLS" after the name. */
-  credentials?: string;
-  /** Website, ORCID, LinkedIn: one per line. */
-  links?: string;
-  projects?: ResumeProject[];
-  /** One publication per line. */
-  publications?: string;
-  visibility?: Visibility;
-  openToWork?: boolean;
-  /** Shown to firms on Talent: would move for the right job, and where to. */
-  willingToRelocate?: boolean;
-  /** Recruiting agencies may contact me. Unset = on while open to work. */
-  recruiterContact?: boolean;
-  /** State codes, comma separated ("TX, CO"). */
-  preferredStates?: string;
-}
-export type ResumeBody = Omit<ResumeData, 'tailored'>;
-
-export const EMPTY_RESUME: ResumeData = {
-  name: '', headline: '', email: '', phone: '', city: '', state: '',
-  summary: '', licenses: [], skills: '', equipment: '', software: '', certifications: '',
-  experienceYears: '', lookingFor: '', experience: [], education: [], tailored: [], layout: 'classic',
-};
-
-export const RESUME_KEY = 'surveyorScoutResume' as const;
-
-export const splitList = (s: string) => String(s || '').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
-export const joinList = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))].join(', ');
-export const newId = () => Math.random().toString(36).slice(2, 10);
-
-const STATE_RE = /\b([A-Z]{2})\b/;
-/** "PLS — TX", "LSIT (OK)", "Texas RPLS #1234" → a structured license. */
-export function parseLicense(raw: string): ResumeLicense {
-  const t = raw.trim();
-  const upper = t.toUpperCase();
-  const type = (upper.match(/\b(RPLS|PLS|PSM|LSIT|SIT|LSI|PS|LS|CFEDS|GISP|PE|EIT|FIT|CST)\b/) || [])[1] || '';
-  const rest = type ? upper.replace(type, ' ') : upper;
-  const state = (rest.match(STATE_RE) || [])[1] || '';
-  const number = (t.match(/#\s*([\w-]+)/) || [])[1] || '';
-  return { id: newId(), type: type || t, state: type ? state : '', number, expiry: '' };
-}
-
-export const licenseLabel = (l: ResumeLicense) => [l.type, l.state].filter(Boolean).join('-');
-export const licenseLabels = (r: Pick<ResumeData, 'licenses'>) => (r.licenses || []).filter((l) => l.type).map(licenseLabel);
 const licenseLine = (l: ResumeLicense) => [licenseLabel(l), l.number ? `#${l.number}` : '', l.expiry ? `exp. ${l.expiry}` : ''].filter(Boolean).join(' ');
 
-/** Older saves stored licenses as one comma-separated string; bring any shape up to date. */
-export function normalizeResume(raw: any): ResumeData {
-  const r = { ...EMPTY_RESUME, ...(raw && typeof raw === 'object' ? raw : {}) } as any;
-  if (typeof r.licenses === 'string') r.licenses = splitList(r.licenses).map(parseLicense);
-  else if (!Array.isArray(r.licenses)) r.licenses = [];
-  r.licenses = r.licenses.map((l: any) => ({ id: l?.id || newId(), type: String(l?.type || ''), state: String(l?.state || ''), number: String(l?.number || ''), expiry: String(l?.expiry || '') }));
-  for (const k of ['skills', 'equipment', 'software', 'certifications']) if (Array.isArray(r[k])) r[k] = joinList(r[k]);
-  if (!Array.isArray(r.experience)) r.experience = [];
-  if (!Array.isArray(r.education)) r.education = [];
-  if (!Array.isArray(r.tailored)) r.tailored = [];
-  if (r.layout !== 'compact') r.layout = 'classic';
-  for (const k of ['credentials', 'links', 'publications', 'template']) r[k] = typeof r[k] === 'string' ? r[k] : '';
-  r.projects = (Array.isArray(r.projects) ? r.projects : []).map((p: any) => ({ id: p?.id || newId(), name: String(p?.name || ''), client: String(p?.client || ''), type: String(p?.type || ''), size: String(p?.size || '') }));
-  const t = r.theme && typeof r.theme === 'object' ? r.theme : {};
-  r.theme = { accent: /^#[0-9a-f]{6}$/i.test(t.accent || '') ? t.accent : '', dense: !!t.dense, hide: Array.isArray(t.hide) ? t.hide.filter((x: any) => typeof x === 'string') : [] };
-  return r as ResumeData;
-}
-
-export function readStoredResume(): ResumeData {
-  try {
-    const raw = localStorage.getItem(RESUME_KEY);
-    return raw ? normalizeResume(JSON.parse(raw)) : EMPTY_RESUME;
-  } catch {
-    return EMPTY_RESUME;
-  }
-}
-
-export const hasResume = (r: ResumeBody) => !!(r.name && (r.summary || r.experience.length || r.skills));
-
-/** A tailored version as a full résumé (falls back to the main one for older text-only versions). */
-export function versionResume(base: ResumeData, v: TailoredVersion): ResumeBody {
-  const { tailored: _t, ...body } = base;
-  // The look (template, colours) and the extra sections always follow the main résumé.
-  return v.resume ? { ...body, ...v.resume, licenses: base.licenses, template: base.template, theme: base.theme, credentials: base.credentials,
-    links: base.links, projects: base.projects, publications: base.publications } : body;
-}
-
-/** Plain-text version, used for AI tools and as the application's résumé text. */
 export function resumeToText(r: ResumeBody): string {
   const lines: string[] = [];
   lines.push(r.name, [r.headline, [r.city, r.state].filter(Boolean).join(', ')].filter(Boolean).join(' · '));
@@ -198,11 +69,14 @@ export function resumeToPdf(r: ResumeBody, layout: ResumeLayout = r.layout || 'c
   };
 
   doc.setFont('helvetica', 'bold'); doc.setFontSize(20 * k); doc.setTextColor(20, 20, 20);
-  doc.text(r.name || 'Your name', M, y); y += compact ? 6 : 7;
+  const nameLine = [r.name || 'Your name', String(r.credentials || '').trim()].filter(Boolean).join(', ');
+  for (const line of doc.splitTextToSize(nameLine, W - 2 * M)) { doc.text(line, M, y); y += compact ? 6 : 7; }
   const sub = [r.headline, [r.city, r.state].filter(Boolean).join(', ')].filter(Boolean).join('  ·  ');
   if (sub) para(sub, 11, [80, 80, 80]);
   const contact = [r.email, r.phone].filter(Boolean).join('  ·  ');
   if (contact) para(contact, 9.5, [100, 100, 100]);
+  const links = String(r.links || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  if (links.length) para(links.join('  ·  '), 9.5, [100, 100, 100]);
 
   if (r.summary) { heading('Summary'); para(r.summary); }
   if (r.licenses.length) { heading('Licenses'); para(r.licenses.map(licenseLine).join('  ·  ')); }
@@ -210,10 +84,14 @@ export function resumeToPdf(r: ResumeBody, layout: ResumeLayout = r.layout || 'c
     heading('Experience');
     for (const j of r.experience) {
       need(12);
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5 * k); doc.setTextColor(20, 20, 20);
-      doc.text(`${j.title}${j.company ? ` — ${j.company}` : ''}`, M, y);
+      const dates = [j.start, j.end || 'Present'].filter(Boolean).join(' – ');
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9 * k); doc.setTextColor(110, 110, 110);
-      doc.text([j.start, j.end || 'Present'].filter(Boolean).join(' – '), W - M, y, { align: 'right' });
+      const datesW = doc.getTextWidth(dates);
+      doc.text(dates, W - M, y, { align: 'right' });
+      // The title wraps in the space left of the dates instead of running into them.
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5 * k); doc.setTextColor(20, 20, 20);
+      const titleLines: string[] = doc.splitTextToSize(`${j.title}${j.company ? ` — ${j.company}` : ''}`, W - 2 * M - datesW - 4);
+      titleLines.forEach((line, i) => { if (i) { y += 4.6 * k; need(5); } doc.text(line, M, y); });
       y += 4.6 * k;
       if (j.location) para(j.location, 9, [110, 110, 110]);
       if (j.details) bullets(j.details);
@@ -234,6 +112,16 @@ export function resumeToPdf(r: ResumeBody, layout: ResumeLayout = r.layout || 'c
   if (r.education.length) {
     heading('Education');
     for (const e of r.education) para([e.degree, e.school, e.year].filter(Boolean).join('  ·  '));
+  }
+  const projects = (r.projects || []).filter((p) => p.name);
+  if (projects.length) {
+    heading('Key projects');
+    for (const p of projects) para([p.name, p.client, p.type, p.size].filter(Boolean).join('  ·  '));
+  }
+  const pubs = String(r.publications || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  if (pubs.length) {
+    heading('Publications');
+    for (const p of pubs) para(p);
   }
   return doc;
 }

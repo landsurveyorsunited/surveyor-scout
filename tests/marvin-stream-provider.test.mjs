@@ -3,8 +3,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import server,{schema} from '../server.js';
+import {seedServerText} from './server-text.mjs';
 
-const db=new DatabaseSync(':memory:');db.exec(schema);
+const db=new DatabaseSync(':memory:');db.exec(schema);seedServerText(db);
 db.prepare("INSERT INTO kv_cache(key,value,updated_at) VALUES ('api_keys',?,?)").run(JSON.stringify({aiProvider:'anthropic',aiKey:'test-key'}),new Date().toISOString());
 const query=(sql,args=[])=>({bind:(...a)=>query(sql,a),
   async all(){return {results:db.prepare(sql).all(...args)};},

@@ -7,7 +7,8 @@ export default {
       if(origin.protocol!=='https:')throw new Error('SITE_ORIGIN must use HTTPS');
       const response=await fetch(new URL('/api/maintenance/run',origin),{
         method:'POST',
-        headers:{Authorization:`Bearer ${env.MAINTENANCE_KEY}`,'Content-Type':'application/json'},
+        // Websim reserves the Authorization header on /api, so the key travels in its own header.
+        headers:{'x-scheduler-key':env.MAINTENANCE_KEY,'Content-Type':'application/json'},
         body:'{}',
       });
       if(!response.ok)throw new Error(`Maintenance failed (${response.status})`);

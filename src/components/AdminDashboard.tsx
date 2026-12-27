@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Inbox, Flag, Building2, Users, Rss, UserPlus, TrendingUp, History, KeyRound, ShoppingBag, Tag, ShieldCheck, ListChecks, Gauge, MapPinned, Handshake, Bot, Github, Link2, Shuffle, Puzzle, LayoutTemplate } from 'lucide-react';
+import { Inbox, Flag, Building2, Users, Rss, UserPlus, TrendingUp, History, KeyRound, ShoppingBag, Tag, ShieldCheck, ListChecks, Gauge, MapPinned, Handshake, Bot, Github, Link2, Shuffle, Puzzle, LayoutTemplate, Bug } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { adminService, AdminCounts } from '../services/adminService.ts';
 
@@ -26,6 +26,7 @@ const GithubPanel = lazy(() => import('./Admin/GithubPanel.tsx').then(m => ({ de
 const AffiliatePanel = lazy(() => import('./Admin/AffiliatePanel.tsx').then(m => ({ default: m.AffiliatePanel })));
 const MatchingPanel = lazy(() => import('./Admin/MatchingPanel.tsx').then(m => ({ default: m.MatchingPanel })));
 const ToolsPanel = lazy(() => import('./Admin/ToolsPanel.tsx').then(m => ({ default: m.ToolsPanel })));
+const ErrorsPanel = lazy(() => import('./Admin/ErrorsPanel.tsx').then(m => ({ default: m.ErrorsPanel })));
 const LandingGenPanel = lazy(() => import('./Admin/LandingGenPanel.tsx').then(m => ({ default: m.LandingGenPanel })));
 
 export interface ConfirmConfig {
@@ -62,6 +63,7 @@ const TABS = [
     { id: 'directory', label: 'Directory import', icon: MapPinned },
     { id: 'usage', label: 'Usage', icon: TrendingUp },
     { id: 'activity', label: 'Activity log', icon: History },
+    { id: 'errors', label: 'Errors', icon: Bug },
     { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag },
     { id: 'listings', label: 'Member listings', icon: Tag },
     { id: 'programs', label: 'Recruiters & vendors', icon: Handshake },
@@ -206,6 +208,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ tab, onDataChange }) =>
             case 'members': return <MemberSeedPanel confirmAction={setConfirmConfig} onDataChange={changed} />;
             case 'directory': return <DirectoryImportPanel confirmAction={setConfirmConfig} onDataChange={changed} />;
             case 'usage': return <UsagePanel />;
+            case 'errors': return <ErrorsPanel />;
             case 'activity': return <ActivityPanel onDataChange={changed} confirmAction={setConfirmConfig} />;
             case 'marketplace': return <MarketplacePanel />;
             case 'listings': return <ListingsPanel onDataChange={changed} confirmAction={setConfirmConfig} />;

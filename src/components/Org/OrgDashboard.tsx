@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { User } from '../../types.ts';
-import { ApiError } from '../../services/api.ts';
+import { ApiError, api } from '../../services/api.ts';
 import { jobsV2 } from '../../services/jobsV2.ts';
 import { directoryV2 } from '../../services/directoryV2.ts';
 import { LeadsTab } from './LeadsTab.tsx';
 import { OwnerHome } from './OwnerHome.tsx';
 import { PlanTab } from './PlanTab.tsx';
+import { PaymentsTab } from './PaymentsTab.tsx';
 import { ReviewsTab } from './ReviewsTab.tsx';
 import { TalentDesk } from './TalentDesk.tsx';
 import { CrewSection } from './CrewSection.tsx';
@@ -35,6 +36,7 @@ const TABS = [
   { id: 'areas', label: 'Coverage', caps: ['areas'] },
   { id: 'credentials', label: 'Credentials', caps: ['credentials'] },
   { id: 'reviews', label: 'Reviews', caps: ['reviews'] },
+  { id: 'payments', label: 'Payments', caps: ['inquiries'] },
   { id: 'plan', label: 'Plan', caps: ['stats'] },
 ] as const;
 type TabId = typeof TABS[number]['id'];
@@ -221,6 +223,7 @@ const FirmWorkspace: React.FC<{ firmId: string; tab: string | null; view: string
         {active === 'areas' && <AreasTab ws={ws} reload={load} />}
         {active === 'credentials' && <CredentialsTab ws={ws} reload={load} />}
         {active === 'reviews' && <ReviewsTab firmId={o.id} slug={o.slug} canReply={ws.access.caps.includes('reviews')} />}
+        {active === 'payments' && <PaymentsTab firmId={o.id} />}
         {active === 'plan' && <PlanTab firmId={o.id} firmName={o.name} defaultEmail={o.email || ''} checkoutId={checkout} onCheckoutSeen={clearCheckout} />}
       </div>
     </div>
@@ -568,6 +571,7 @@ const JobsTab: React.FC<{ ws: Workspace; reload: () => Promise<void> }> = ({ ws,
   return (
     <div className="space-y-5">
       {canPublish && <FirmJobs firmId={ws.organization.id} />}
+      {canPublish && <JobStats firmId={ws.organization.id} />}
       {canPublish && ws.jobDrafts.length > 0 && <h3 className="text-sm font-bold text-white pt-2">Drafts prepared before approval</h3>}
       {!canPublish && <Notice>Drafts are saved privately. Publishing opens once your claim or listing is approved.</Notice>}
       {ws.jobDrafts.length ? (
@@ -649,6 +653,41 @@ const FirmJobs: React.FC<{ firmId: string }> = ({ firmId }) => {
             ))}
           </ul>
         )}
+    </section>
+  );
+};
+
+const SOURCE_LABELS: Record<string, string> = { alert: 'Job alert', www: 'Website', board: 'Jobs board', search: 'Search', email: 'Email', share: 'Shared link', google: 'Google', other: 'Other' };
+// Per-job funnel for the last 30 days; hidden when this member can't see job stats.
+const JobStats: React.FC<{ firmId: string }> = ({ firmId }) => {
+  const [jobs, setJobs] = useState<any[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    api<{ jobs: any[] }>(`/api/org/${encodeURIComponent(firmId)}/job-stats?days=30`).then((r) => live && setJobs(r.jobs || [])).catch(() => live && setJobs([]));
+    return () => { live = false; };
+  }, [firmId]);
+  if (!jobs?.length) return null;
+  const top = (s: Record<string, number> = {}) => { const e = Object.entries(s).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0]; return e ? SOURCE_LABELS[e[0]] || e[0] : '—'; };
+  return (
+    <section aria-labelledby="job-stats-h" className="space-y-2">
+      <h3 id="job-stats-h" className="text-sm font-bold text-white">Last 30 days</h3>
+      <div className="overflow-x-auto rounded-xl border border-gray-700">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-900/80 text-xs text-gray-400 text-left">
+            <tr><th className="p-2">Job</th><th className="p-2 text-right">Views</th><th className="p-2 text-right">Apply clicks</th><th className="p-2 text-right">Applications</th><th className="p-2 text-right">Advanced</th><th className="p-2">Top source</th></tr>
+          </thead>
+          <tbody className="divide-y divide-gray-800">{jobs.map((j) => (
+            <tr key={j.id} className="text-gray-100">
+              <td className="p-2 font-bold text-white max-w-[14rem] truncate">{j.title}</td>
+              <td className="p-2 text-right tabular-nums">{j.views || 0}</td>
+              <td className="p-2 text-right tabular-nums">{j.applyOpened || 0}</td>
+              <td className="p-2 text-right tabular-nums">{j.applications || 0}</td>
+              <td className="p-2 text-right tabular-nums">{j.advanced || 0}</td>
+              <td className="p-2 text-xs text-gray-300">{top(j.sources)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
     </section>
   );
 };

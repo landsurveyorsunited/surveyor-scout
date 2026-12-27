@@ -120,8 +120,15 @@ export const ApplicationModal: React.FC<ApplicationModalProps> = ({ job, user, o
     onClose();
   }
 
+  // A stray click outside shouldn't throw away a cover letter or picked file.
+  const handleBackdropClick = () => {
+    const typed = !isSuccess && (coverLetter.trim() || resumeFile);
+    if (typed && !window.confirm('Discard this application? Your cover letter will be lost.')) return;
+    handleClose();
+  };
+
   return (
-    <div ref={dialogRef} role="dialog" aria-modal="true" className="fixed inset-0 bg-black bg-opacity-75 flex justify-center items-center z-50 p-4" onClick={handleClose}>
+    <div ref={dialogRef} role="dialog" aria-modal="true" className="fixed inset-0 bg-black bg-opacity-75 flex justify-center items-center z-50 p-4" onClick={handleBackdropClick}>
       <div className="bg-brand-secondary rounded-xl shadow-2xl w-full max-w-lg transform transition-all animate-fade-in-up" onClick={(e) => e.stopPropagation()}>
         <div className="p-6">
           <div className="flex justify-between items-center mb-4">
@@ -129,7 +136,7 @@ export const ApplicationModal: React.FC<ApplicationModalProps> = ({ job, user, o
                 <h2 className="text-2xl font-bold text-brand-accent">Apply for {job.title}</h2>
                 <p className="text-gray-300">at {job.companyName}</p>
             </div>
-            <button onClick={handleClose} className="text-gray-400 hover:text-white"><XIcon className="w-6 h-6" /></button>
+            <button onClick={handleClose} aria-label="Close" className="text-gray-400 hover:text-white"><XIcon className="w-6 h-6" /></button>
           </div>
 
           {job.imported ? (
@@ -183,11 +190,11 @@ export const ApplicationModal: React.FC<ApplicationModalProps> = ({ job, user, o
           ) : (
             <div className="space-y-6">
               <form onSubmit={handleSubmit} className="space-y-4">
-              <input type="text" name="name" value={formData.name} onChange={handleInputChange} placeholder="Full Name" required className="w-full bg-gray-800 text-white p-2 rounded-md border border-gray-700"/>
-              <input type="email" name="email" autoComplete="email" value={formData.email} onChange={handleInputChange} placeholder="Email Address" required className="w-full bg-gray-800 text-white p-2 rounded-md border border-gray-700"/>
+              <input type="text" name="name" value={formData.name} onChange={handleInputChange} placeholder="Full Name" aria-label="Full name" required className="w-full bg-gray-800 text-white p-2 rounded-md border border-gray-700"/>
+              <input type="email" name="email" autoComplete="email" value={formData.email} onChange={handleInputChange} placeholder="Email Address" aria-label="Email address" required className="w-full bg-gray-800 text-white p-2 rounded-md border border-gray-700"/>
               <div>
                     <div>
-                        <label className="text-gray-400 mb-1 block">Resume (PDF, DOCX)</label>
+                        <label htmlFor="apply-resume-file" className="text-gray-400 mb-1 block">Resume (PDF, DOCX)</label>
                         {scoutOptions.length > 0 && (
                           <select value={resumeFile ? '' : scoutId} onChange={(e) => { setScoutId(e.target.value); setResumeFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
                             aria-label="Scout résumé to attach"
@@ -196,14 +203,14 @@ export const ApplicationModal: React.FC<ApplicationModalProps> = ({ job, user, o
                             <option value="">Upload a file instead</option>
                           </select>
                         )}
-                        <input type="file" ref={fileInputRef} onChange={handleFileChange} accept=".pdf,.doc,.docx" required={!resumeFile && !scoutChoice} className="w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-gray-700 file:text-white hover:file:bg-gray-600"/>
+                        <input id="apply-resume-file" type="file" ref={fileInputRef} onChange={handleFileChange} accept=".pdf,.doc,.docx" required={!resumeFile && !scoutChoice} className="w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-gray-700 file:text-white hover:file:bg-gray-600"/>
                         {resumeFile && <p className="text-xs text-green-400 mt-1">Selected: {resumeFile.name}</p>}
                     </div>
               </div>
 
               <div className="space-y-2" ref={coverLetterRef}>
                 <div className="flex justify-between items-center">
-                    <label className="text-gray-400 text-sm">Cover Letter (Optional)</label>
+                    <label htmlFor="apply-cover-letter" className="text-gray-400 text-sm">Cover Letter (Optional)</label>
                     {scoutOptions.length > 0 && (
                       <button type="button" onClick={draftCoverLetter} disabled={drafting}
                         className="inline-flex items-center gap-1 text-xs font-bold text-brand-accent hover:text-orange-300 disabled:opacity-50">
@@ -213,6 +220,7 @@ export const ApplicationModal: React.FC<ApplicationModalProps> = ({ job, user, o
                 </div>
                 <div className="relative group">
                     <textarea 
+                        id="apply-cover-letter"
                         value={coverLetter}
                         onChange={(e) => setCoverLetter(e.target.value)}
                         placeholder="Tell the employer why you are a great fit..."

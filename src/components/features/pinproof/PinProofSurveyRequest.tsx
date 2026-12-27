@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MapPin, Calendar, Clock, FileText, CheckCircle2, ShieldCheck, ArrowRight, ArrowLeft, AlertTriangle, User, Mail, Phone, Upload, Sparkles } from 'lucide-react';
 import { SurveyLeadRequest } from '../../../types/pinproof.ts';
 import { geocodeAddress } from '../../../utils/googleMapsLoader.ts';
+import { useAuth } from '../../../hooks/useAuth.ts';
 
 interface PinProofSurveyRequestProps {
   initialAddress?: string;
   onSubmitRequest: (request: Omit<SurveyLeadRequest, 'id' | 'createdAt' | 'updatedAt' | 'matchedSurveyorIds'>) => Promise<void>;
   onCancel: () => void;
+  onSignIn?: () => void;
 }
 
 const PROJECT_TYPES: SurveyLeadRequest['projectType'][] = [
@@ -29,8 +31,11 @@ const PROJECT_TYPES: SurveyLeadRequest['projectType'][] = [
 export const PinProofSurveyRequest: React.FC<PinProofSurveyRequestProps> = ({
   initialAddress = '',
   onSubmitRequest,
-  onCancel
+  onCancel,
+  onSignIn
 }) => {
+  const { user, isLoading, login } = useAuth();
+  const [signInError, setSignInError] = useState('');
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [submitting, setSubmitting] = useState(false);
   const [submittedRequest, setSubmittedRequest] = useState<boolean>(false);
@@ -51,6 +56,20 @@ export const PinProofSurveyRequest: React.FC<PinProofSurveyRequestProps> = ({
   const [relationship, setRelationship] = useState('Owner');
 
   const [error, setError] = useState('');
+
+  // Fill contact details from the account once it is known, unless already typed.
+  useEffect(() => {
+    if (!user) return;
+    setName((v) => v || user.name || '');
+    setEmail((v) => v || (user as any).email || '');
+    setPhone((v) => v || (user as any).phone || '');
+  }, [user]);
+
+  const startSignIn = () => {
+    setSignInError('');
+    if (onSignIn) return onSignIn();
+    login().catch(() => setSignInError('Sign in to your websim account, then try again.'));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,6 +106,23 @@ export const PinProofSurveyRequest: React.FC<PinProofSurveyRequestProps> = ({
     }
   };
 
+  // Requests are saved to the signed-in account, so ask for sign-in before anyone fills in the form.
+  if (!user) {
+    return (
+      <div className="max-w-2xl mx-auto p-8 rounded-3xl bg-gray-900 border border-gray-800 text-center space-y-4">
+        {isLoading ? <p className="text-sm text-gray-400" role="status">Loading…</p> : <>
+          <h2 className="text-xl font-bold text-white">Sign in to save a survey request</h2>
+          <p className="text-sm text-gray-400">Survey requests are saved to your PinProof workspace, so you need an account first.</p>
+          <div className="flex justify-center gap-2">
+            <button type="button" onClick={startSignIn} className="px-6 py-2.5 rounded-xl bg-brand-accent hover:bg-brand-accent/90 text-white text-xs font-semibold">Sign in</button>
+            <button type="button" onClick={onCancel} className="px-4 py-2.5 rounded-xl bg-gray-800 text-gray-300 text-xs font-semibold hover:bg-gray-700">Back to PinProof</button>
+          </div>
+          {signInError && <p className="text-xs text-red-400" role="alert">{signInError}</p>}
+        </>}
+      </div>
+    );
+  }
+
   if (submittedRequest) {
     return (
       <div className="max-w-2xl mx-auto p-8 rounded-3xl bg-gray-900 border border-gray-800 text-center space-y-6 animate-fade-in shadow-2xl">
@@ -97,7 +133,7 @@ export const PinProofSurveyRequest: React.FC<PinProofSurveyRequestProps> = ({
         <div className="space-y-2">
           <h2 className="text-2xl font-bold text-white">Survey request saved</h2>
           <p className="text-sm text-gray-400">
-            It's saved to your PinProof workspace. PinProof doesn't send requests to surveyors automatically yet, so contact firms near this address from the Directory.
+            It's saved to your PinProof workspace only. No surveyor has been sent this request or your contact details. To get a quote, contact firms near this address from the Directory.
           </p>
         </div>
 
@@ -126,7 +162,7 @@ export const PinProofSurveyRequest: React.FC<PinProofSurveyRequestProps> = ({
         </button>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Request a Boundary Survey</h1>
         <p className="text-xs sm:text-sm text-gray-400 mt-1">
-          Tell us about your property and goals to connect with licensed professional surveyors in your area.
+          Record your property and goals in your PinProof workspace. This doesn't send anything to surveyors; use it to prepare before contacting firms from the Directory.
         </p>
       </div>
 
@@ -348,7 +384,7 @@ export const PinProofSurveyRequest: React.FC<PinProofSurveyRequestProps> = ({
           <div className="space-y-4">
             <div>
               <h3 className="text-base font-bold text-white">Your Contact Information</h3>
-              <p className="text-xs text-gray-400">Matched surveyors will use this to deliver estimates and verify licensing jurisdiction.</p>
+              <p className="text-xs text-gray-400">Kept with this request in your workspace so it's ready when you contact a firm.</p>
             </div>
 
             <div className="space-y-3">
@@ -406,9 +442,9 @@ export const PinProofSurveyRequest: React.FC<PinProofSurveyRequestProps> = ({
             </div>
 
             <div className="p-3 rounded-xl bg-gray-950 border border-gray-800 text-xs text-gray-400 space-y-1">
-              <div className="font-semibold text-gray-300">Privacy & Lead Security Notice:</div>
+              <div className="font-semibold text-gray-300">Privacy:</div>
               <p>
-                Your contact details are protected and only released to licensed land surveyors servicing your zip code who accept this request. No spam, no marketing resellers.
+                Saving this request doesn't share your details with any surveyor. They're only sent when you contact a firm yourself.
               </p>
             </div>
 
@@ -426,7 +462,7 @@ export const PinProofSurveyRequest: React.FC<PinProofSurveyRequestProps> = ({
                 disabled={submitting || !name || !email}
                 className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-emerald-950"
               >
-                {submitting ? 'Submitting...' : 'Submit Survey Request'}
+                {submitting ? 'Saving...' : 'Save Survey Request'}
                 <CheckCircle2 className="w-4 h-4" />
               </button>
             </div>

@@ -5,8 +5,15 @@ import { applicationTrackerService } from '../services/applicationTrackerService
 import { applicationService } from '../services/applicationService.ts';
 import { onUserDataChange } from '../services/userSync.ts';
 
-const toTrackerStatus = (s: string): ApplicationStatus =>
-  s === 'Hired' ? 'Offer' : s === 'Screening' ? 'Interviewing' : (['Applied', 'Interviewing', 'Offer', 'Rejected'].includes(s) ? s : 'Applied') as ApplicationStatus;
+const toTrackerStatus = (s: string): ApplicationStatus => {
+  if (s === 'Hired') return 'Offer';
+  if (s === 'Screening') return 'Interviewing';
+  if (['Applied', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'].includes(s)) return s as ApplicationStatus;
+  const k = (s || '').toLowerCase().replace(/[\s_-]+/g, ' ').trim();
+  if (k === 'withdrawn' || k === 'withdrew') return 'Withdrawn';
+  if (k === 'rejected' || k === 'not selected' || k === 'declined' || k === 'closed') return 'Rejected';
+  return 'Applied';
+};
 
 export const useApplicationTracker = (userId?: string) => {
   const [trackedApplications, setTrackedApplications] = useState<TrackedApplication[]>([]);

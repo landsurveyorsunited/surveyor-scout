@@ -139,3 +139,26 @@ test('the account menu lists the people a member follows',async()=>{
   const r=await request('/api/me/following','GET',undefined,'homer');
   assert.deepEqual(r.body.following.map(f=>[f.name,f.userType]),[['Marge S','Land Surveyor']]);
 });
+
+test('fair routing: a firm that got 25+ requests this week sits out while 3 others can take it', async()=>{
+  const {db,request}=harness();addRival(db);
+  const t='2026-01-01T00:00:00.000Z';
+  for(const n of [2,3,4]){
+    db.prepare('INSERT INTO companies(id,owner_id,owner_username,data,created_at,updated_at) VALUES (?,?,?,?,?,?)').run(`stg-rival${n}`,`owner${n}`,`owner${n}`,JSON.stringify({name:`Rival ${n} Surveying (fixture)`,slug:`rival-${n}`,services:['Boundary Survey']}),t,t);
+    db.prepare("INSERT INTO company_members(company_id,user_id,role,created_at) VALUES (?,?,'owner',?)").run(`stg-rival${n}`,`owner${n}`,t);
+    db.prepare("INSERT INTO org_offices(id,company_id,label,city,state,lat,lng,is_primary,source,created_at,updated_at) VALUES (?,?,'Office','Mesa','AZ',33.41,-111.83,1,'test',?,?)").run(`off-r${n}`,`stg-rival${n}`,t,t);
+    db.prepare("INSERT INTO org_coverage(id,company_id,kind,state,county,source,created_at,updated_at) VALUES (?,?,'county','AZ','Maricopa','test',?,?)").run(`cov-r${n}`,`stg-rival${n}`,t,t);
+  }
+  const first=await request('/api/scout/requests','POST',ask('a1'),'homer');
+  assert.equal(first.status,200,JSON.stringify(first.body));
+  const everyone=first.body.request.firmsAlerted;
+  assert.ok(everyone>=4,`expected 4+ firms, got ${everyone}`);
+  // stg-rival already had a busy week.
+  const now=new Date().toISOString();
+  for(let i=0;i<25;i++)db.prepare("INSERT INTO scout_offers(request_id,company_id,status,created_at) VALUES (?,?,'sent',?)").run(`old${i}`,'stg-rival',now);
+  const next=await request('/api/scout/requests','POST',ask('a2'),'marge');
+  assert.equal(next.status,200,JSON.stringify(next.body));
+  const got=db.prepare('SELECT company_id FROM scout_offers WHERE request_id=?').all(next.body.request.id).map(r=>r.company_id);
+  assert.ok(!got.includes('stg-rival'),'the busy firm sits this one out');
+  assert.equal(got.length,everyone-1);
+});

@@ -407,11 +407,18 @@ const App: React.FC = () => {
     }, [accessibilitySettings]);
 
     // Applying needs an account (applications are tied to it), so send guests to sign in first.
+    const applyAfterSignIn = useRef(false);
     useEffect(() => {
         // Imported jobs are applied for on the original site, so no account is needed.
         if (isApplicationModalOpen && !authLoading && !user && !jobToApply?.imported) {
             setIsApplicationModalOpen(false);
+            applyAfterSignIn.current = true;
             askSignIn('Sign in to apply. Your application is saved to your account so you can follow it.');
+        }
+        // Back from signing in: pick up the application where they left off.
+        if (user && applyAfterSignIn.current && jobToApply) {
+            applyAfterSignIn.current = false;
+            setIsApplicationModalOpen(true);
         }
     }, [isApplicationModalOpen, authLoading, user, jobToApply]);
 
@@ -638,7 +645,15 @@ const App: React.FC = () => {
     const viewedCompanyId = viewMode === 'surveyor-profile' ? selectedCompany?.id : undefined;
     useEffect(() => { if (viewedCompanyId) trackUsage('profile_view',{companyId:viewedCompanyId}); }, [viewedCompanyId]);
     const viewedJobId = viewMode === 'jobs' ? selectedJob?.id : undefined;
-    useEffect(() => { if (viewedJobId) trackUsage('job_view',{jobId:viewedJobId}); }, [viewedJobId]);
+    // Where a job view came from, for the firm's per-job analytics: a utm_source tag (alerts, the www site,
+    // job feeds add one), else Google or another site that linked here, else browsing the board.
+    useEffect(() => {
+        if (!viewedJobId) return;
+        const q = new URLSearchParams(`${window.location.search}&${window.location.hash.split('?')[1] || ''}`);
+        const ref = document.referrer;
+        const src = q.get('utm_source') || (/google\./.test(ref) ? 'google' : /surveyorscout\.com/.test(ref) ? 'www' : ref && !ref.includes(window.location.host) ? 'other' : 'board');
+        trackUsage('job_view', { jobId: viewedJobId, src });
+    }, [viewedJobId]);
 
     // SEO: Determine dynamic props based on selection
     let seoTitle = 'Surveyor Scout';
@@ -697,7 +712,10 @@ const App: React.FC = () => {
 
     // Admin-featured firms first, then top-rated ones.
     const featuredSurveyors = useMemo(() => {
-        const picked = companies.filter(c => c.isFeatured);
+        // Featured firms take turns: the order rotates daily so every paying firm gets home-page time.
+        const day = Math.floor(Date.now() / 864e5);
+        const all = companies.filter(c => c.isFeatured);
+        const picked = all.map((_, i) => all[(i + day) % all.length]);
         const topRated = companies
             .filter(c => !c.isFeatured && c.rating >= 4.5 && c.reviewCount > 10)
             .sort((a, b) => b.rating - a.rating);
@@ -836,7 +854,7 @@ const App: React.FC = () => {
                     {viewMode === 'mentorship' && <MentorshipPage user={user} isLoading={authLoading} onSignIn={() => askSignIn()} />}
                     {viewMode === 'pinproof' && (
                         <SignInGate user={user} loading={authLoading} title="PinProof" reason="Sign in to claim properties, request surveys and keep your survey records in one place." onSignIn={() => askSignIn()}>
-                            <div className="w-full h-full overflow-y-auto"><PinProofRoot onExit={() => setViewMode('directory')} /></div>
+                            <div className="w-full h-full overflow-y-auto"><PinProofRoot onExit={() => setViewMode('directory')} onSignIn={() => askSignIn()} /></div>
                         </SignInGate>
                     )}
                     {viewMode === 'boundary-analysis' && (
@@ -1063,6 +1081,7 @@ const App: React.FC = () => {
                                 <div className="h-full max-md:h-auto max-md:flex-1 max-md:min-h-0">
                                 <SurveyorList {...{ 
                                     companies, 
+                                    onSignIn: () => askSignIn('Sign in to send your quote request. Replies come back to My requests.'),
                                     featuredSurveyors,
                                     isLoading: !directoryRequestFinished && baseCompanies.length === 0,
                                     searchTerm: surveyorSearch, 
@@ -1181,6 +1200,7 @@ const App: React.FC = () => {
                 {manageModalCompany && <CompanyModal 
                     company={manageModalCompany} 
                     user={user} 
+                    onSignIn={() => { setManageModalCompany(null); askSignIn('Sign in to send your quote request. Replies come back to My requests.'); }}
                     onClose={() => { setOpenReviewForm(false); setManageModalCompany(null); }} 
                     onDataChange={() => {
                         refreshData();

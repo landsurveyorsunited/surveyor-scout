@@ -7,6 +7,7 @@ import { Field, Notice, StatusChip, LoadingBlock, btnPrimary, btnSecondary, btnD
 import { JobResult } from '../Jobs/JobFinder.tsx';
 import { recordPartnerClick } from '../../services/affiliateService.ts';
 import { JobMatches } from './JobMatches.tsx';
+import { directoryV2 } from '../../services/directoryV2.ts';
 import { MatchConsent, MatchSettings, DiscoverySettings, matchFormFrom, matchBody } from './MatchSettings.tsx';
 
 const TABS = [['matches', 'Job Matches'], ['saved', 'Saved jobs'], ['searches', 'Searches & alerts'], ['applications', 'Applications'], ['preferences', 'Preferences']] as const;
@@ -49,7 +50,7 @@ export const SeekerHub: React.FC<{ user: User | null; authLoading: boolean; onSi
           {tab === 'matches' && <JobMatches fallback={<Recommended />} />}
           {tab === 'saved' && <SavedJobs />}
           {tab === 'searches' && <Searches />}
-          {tab === 'applications' && <Applications />}
+          {tab === 'applications' && <><InterviewCalendar /><Applications /></>}
           {tab === 'preferences' && <Preferences />}
         </div>
       </div>
@@ -150,6 +151,41 @@ const Searches: React.FC = () => {
         </div>
       ))}
     </div>
+  );
+};
+
+/** Private .ics feed of the user's interviews, for subscribing from a phone or Google Calendar. */
+const InterviewCalendar: React.FC = () => {
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null);
+  const run = async (reset: boolean) => {
+    if (reset && !confirm('Reset your calendar link? The old link stops working, so any calendar using it stops updating until you add the new one.')) return;
+    setBusy(true); setMsg(null);
+    try {
+      const r = reset ? await directoryV2.resetCalendar() : await directoryV2.calendarUrl();
+      setUrl(r.url);
+      if (reset) setMsg({ tone: 'success', text: 'New link ready. Add it to your calendar again.' });
+    } catch (e: any) { setMsg({ tone: 'error', text: e.message || 'Could not get your calendar link.' }); }
+    setBusy(false);
+  };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(url); setMsg({ tone: 'success', text: 'Link copied.' }); } catch { setMsg({ tone: 'info', text: 'Select the link and copy it.' }); }
+  };
+  return (
+    <section className="mb-4 p-4 rounded-xl bg-gray-900/60 border border-gray-700" aria-labelledby="cal-h">
+      <h2 id="cal-h" className="font-bold text-white">Interview calendar</h2>
+      <p className="text-sm text-gray-300 mt-1">Add your interviews to your phone's calendar.</p>
+      {!url ? <button className={`${btnSecondary} mt-3`} disabled={busy} onClick={() => run(false)}>{busy ? 'Getting link…' : 'Get calendar link'}</button> : <>
+        <input readOnly aria-label="Calendar link" className={`${inputCls} mt-3 font-mono text-xs`} value={url} onFocus={(e) => e.currentTarget.select()} />
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button className={btnPrimary} onClick={copy}>Copy</button>
+          <a className={btnSecondary} href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(url.replace(/^https:/, 'webcal:'))}`} target="_blank" rel="noopener noreferrer">Add to Google Calendar</a>
+          <button className={btnDanger} disabled={busy} onClick={() => run(true)}>Reset link</button>
+        </div>
+      </>}
+      {msg && <div className="mt-2"><Notice tone={msg.tone}>{msg.text}</Notice></div>}
+    </section>
   );
 };
 

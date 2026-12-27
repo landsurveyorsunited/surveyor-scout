@@ -242,3 +242,30 @@ test('area card wording',()=>{
   assert.equal(countLines({listsArea:14,nearby:3},'Arizona').main,'14 surveying firms serve Arizona');
   assert.equal(waitlistLine({waitlist:2,total:5}),'2 of 5 have a waitlist');assert.equal(waitlistLine({waitlist:0,total:5}),'');
 });
+
+test('homeowners get an email receipt; firms show their reply time; verified clients\' reviews come first', async()=>{
+  const {db,request}=harness();
+  const mails=[];const prev=globalThis.fetch;
+  globalThis.fetch=async(url,init)=>{if(String(url).startsWith('https://api.resend.com/')){mails.push(JSON.parse(init.body));return new Response('{}');}return prev(url,init);};
+  try{
+    const OWNER='a21fd41c-7991-4d55-ae8b-fa8e1f9006d2';
+    assert.equal((await request('/api/admin/keys','PUT',{resendKey:'re_abcdefghijklmnopqrstuv',emailFrom:'hello@scout.test'},OWNER)).status,200);
+    const r=await request('/api/firms/stg-serves/inquiries','POST',quote('rc1'),'home');
+    assert.equal(r.status,200,JSON.stringify(r.body));
+    await new Promise(res=>setTimeout(res,20));
+    const m=mails.find(x=>x.to?.[0]===quote('x').contact.email);
+    assert.ok(m,'receipt emailed');assert.match(m.subject,new RegExp(r.body.inquiry.reference));assert.match(m.text,/My requests|\?mode=requests/);
+  }finally{globalThis.fetch=prev;}
+  // Reply stats need 3 requests at least 2 days old: 2 answered (2h and 6h), 1 not.
+  const at=d=>new Date(Date.now()-d*864e5).toISOString(),plus=(iso,h)=>new Date(Date.parse(iso)+h*36e5).toISOString();
+  [[2,true],[6,true],[0,false]].forEach(([h,answered],i)=>{const c=at(10+i);
+    db.prepare("INSERT INTO inquiries(id,user_id,company_id,reference,idem_key,project_type,site,contact,status,created_at,responded_at)VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(`rs${i}`,'u','stg-serves',`R${i}`,`rk${i}`,'boundary','{}','{}',answered?'acknowledged':'received',c,answered?plus(c,h):null);});
+  const c=(await request('/api/companies/stg-serves')).body.company;
+  assert.deepEqual(c.reply,{n:3,rate:67,hours:6},'the request sent a moment ago is too new to count');
+  // A verified client's review is listed before newer ones.
+  db.prepare("UPDATE inquiries SET status='won',user_id='client' WHERE id='rs0'").run();
+  for(const [id,u,d] of [['rv1','client',at(30)],['rv2','stranger',at(1)]])
+    db.prepare("INSERT INTO reviews(id,company_id,user_id,username,rating,text,status,created_at)VALUES(?,?,?,?,?,?,'published',?)").run(id,'stg-serves',u,u,5,'Great',d);
+  const list=(await request('/api/companies/stg-serves/reviews')).body.reviews;
+  assert.equal(list[0].id,'rv1');assert.equal(list[0].verifiedClient,true);
+});

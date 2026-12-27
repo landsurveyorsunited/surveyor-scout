@@ -8,8 +8,9 @@ import { directoryV2, TIMING_LABELS } from '../../services/directoryV2.ts';
 import { Field, Notice, btnPrimary, btnSecondary, inputCls } from '../Org/ui.tsx';
 
 interface Props { firm: { id: string; name: string }; onClose: () => void; onSignIn: () => void; defaults?: { project?: string; zip?: string; city?: string; county?: string; state?: string } }
-type Draft = { key: string; projectType: string; timing: string; street: string; city: string; county: string; state: string; zip: string; parcel: string; notes: string; name: string; email: string; phone: string; preferred: string; message: string };
+type Draft = { key: string; savedAt?: number; projectType: string; timing: string; street: string; city: string; county: string; state: string; zip: string; parcel: string; notes: string; name: string; email: string; phone: string; preferred: string; message: string };
 const draftKey = (firmId: string) => `surveyorScoutQuoteDraft:${firmId}`;
+const DRAFT_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 /** Request a quote from one firm. The review step lists exactly what that firm receives before anything is sent. */
@@ -25,12 +26,29 @@ export const QuoteRequestDialog: React.FC<Props> = ({ firm, onClose, onSignIn, d
   const [needAddress, setNeedAddress] = useState(false);
   const [addDocs, setAddDocs] = useState(false);
   const [d, setD] = useState<Draft>(() => {
-    try { const saved = JSON.parse(localStorage.getItem(draftKey(firm.id)) || 'null'); if (saved?.key) return saved; } catch { /* ignore */ }
-    return { key: newKey(), projectType: defaults?.project && defaults.project !== 'not_sure' ? defaults.project : '', timing: '', street: '', city: defaults?.city || '', county: defaults?.county || '',
+    const fresh: Draft = { key: newKey(), projectType: defaults?.project && defaults.project !== 'not_sure' ? defaults.project : '', timing: '', street: '', city: defaults?.city || '', county: defaults?.county || '',
       state: defaults?.state || '', zip: defaults?.zip || '', parcel: '', notes: '', name: user?.name || '', email: (user as any)?.email || '', phone: '', preferred: 'email', message: '' };
+    try {
+      const saved = JSON.parse(localStorage.getItem(draftKey(firm.id)) || 'null');
+      if (saved?.key && saved.savedAt && Date.now() - saved.savedAt < DRAFT_MAX_AGE) {
+        // The page's current search (a new property) wins over where the old draft was.
+        const hasLoc = !!(defaults && (defaults.city || defaults.zip || defaults.county || defaults.state));
+        const moved = hasLoc && ['city', 'county', 'state', 'zip'].some((k) => ((defaults as any)[k] || '') !== (saved[k] || ''));
+        const loc = moved ? { city: defaults!.city || '', county: defaults!.county || '', state: defaults!.state || '', zip: defaults!.zip || '', street: '', parcel: '', notes: '' } : {};
+        const project = defaults?.project && defaults.project !== 'not_sure' ? { projectType: defaults.project } : {};
+        return { ...saved, ...loc, ...project, name: saved.name || fresh.name, email: saved.email || fresh.email };
+      }
+      if (saved) localStorage.removeItem(draftKey(firm.id));
+    } catch { /* ignore */ }
+    return fresh;
   });
-  // Kept on this device until sent, so signing in or a dropped connection loses nothing (and reuses the same request key).
-  useEffect(() => { try { localStorage.setItem(draftKey(firm.id), JSON.stringify(d)); } catch { /* storage blocked */ } }, [d, firm.id]);
+  // Name/email from the account, once it loads, if the person hasn't typed their own.
+  useEffect(() => {
+    if (!user) return;
+    setD((p) => (p.name && p.email) ? p : { ...p, name: p.name || user.name || '', email: p.email || (user as any).email || '' });
+  }, [user]);
+  // Kept on this device (for up to 7 days) until sent, so signing in or a dropped connection loses nothing (and reuses the same request key).
+  useEffect(() => { if (step === 'sent') return; try { localStorage.setItem(draftKey(firm.id), JSON.stringify({ ...d, savedAt: Date.now() })); } catch { /* storage blocked */ } }, [d, firm.id, step]);
   useEffect(() => { directoryV2.inquiryInfo(firm.id).then(setInfo).catch((e) => setInfoError(e.message)); }, [firm.id]);
 
   const set = (k: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setD({ ...d, [k]: e.target.value });
@@ -45,8 +63,10 @@ export const QuoteRequestDialog: React.FC<Props> = ({ firm, onClose, onSignIn, d
     if (big) return setError(`${big.name} is larger than 2 MB.`);
     setStep('review');
   };
+  // Close this sheet first: the sign-in dialog would otherwise open behind it (the draft stays saved on this device).
+  const signIn = () => { onClose(); onSignIn(); };
   const send = async () => {
-    if (!user) { onSignIn(); return; }
+    if (!user) { signIn(); return; }
     setBusy(true); setError('');
     try {
       const documents = await Promise.all(files.map(async (f) => ({ name: f.name, dataUrl: await fileToDataUrl(f) })));
@@ -71,7 +91,7 @@ export const QuoteRequestDialog: React.FC<Props> = ({ firm, onClose, onSignIn, d
       ) : step === 'review' ? (
         <div className="flex flex-wrap gap-2">
           {user ? <button className={btnPrimary} disabled={busy} onClick={send}>{busy ? 'Sending…' : `Send to ${firm.name}`}</button>
-            : <button className={btnPrimary} disabled={isLoading} onClick={onSignIn}>Sign in to send</button>}
+            : <button className={btnPrimary} disabled={isLoading} onClick={signIn}>Sign in to send</button>}
           <button className={btnSecondary} disabled={busy} onClick={() => setStep('form')}>Edit</button>
         </div>
       ) : step === 'sent' && result ? (

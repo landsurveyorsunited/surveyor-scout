@@ -191,7 +191,7 @@ test('pilot: four journeys, failure cases, access control, edge cases, migration
   await request('/api/userdata/surveyorScoutFavorites','PUT',{value:favs},'stg-seeker-clt');
   assert.deepEqual((await request('/api/userdata','GET',undefined,'stg-seeker-clt')).body.data.surveyorScoutFavorites,favs);
   for(const id of favs)assert.equal((await request(`/api/companies/${id}`)).body.company.id,id);
-  const old=await request('/api/public/surveyor/stg-az-covers');assert.equal(old.status,301);assert.equal(old.headers.get('location'),'staging-valley-fence');
+  const old=await request('/api/public/surveyor/stg-az-covers');assert.equal(old.status,200);assert.equal(old.body.firm.slug,'staging-valley-fence');
 
   // ---- Survey Academy funnel source: counted alongside the normal step, nothing else stored ----
   await request('/api/usage','POST',{type:'onboard_start',source:'academy',firm:'Staging Firm',email:'x@example.test'});

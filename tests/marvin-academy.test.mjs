@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import server,{schema,parseAcademyLectures,academyMatches,academyPrompt,ACADEMY_SITE} from '../server.js';
+import {seedServerText} from './server-text.mjs';
 
 const LECTURES_JS=`export const CATEGORIES = {};
 export const LECTURES = [
@@ -33,7 +34,7 @@ const CATALOG={courses:[{id:'c1',title:'Land Surveying Starter',summary:'A juris
   {id:'bad',title:'Evil',href:'javascript:alert(1)'}]};
 
 function harness(){
-  const db=new DatabaseSync(':memory:');db.exec(schema);
+  const db=new DatabaseSync(':memory:');db.exec(schema);seedServerText(db);
   const query=(sql,args=[])=>({bind:(...a)=>query(sql,a),async all(){return {results:db.prepare(sql).all(...args)};},
     async first(){return db.prepare(sql).get(...args)||null;},async run(){return {meta:{changes:db.prepare(sql).run(...args).changes}};}});
   const calls=[];

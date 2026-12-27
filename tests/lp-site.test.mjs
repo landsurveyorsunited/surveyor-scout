@@ -89,7 +89,7 @@ test('hubs, old slugs, wrong states, sitemap, robots and llms.txt', async()=>{
   const {admin,get}=setup();
   const a=(await admin('/api/lnd','POST',{kind:'lp',slug:'fence-survey-denver-co',data:page()})).item;
   await admin(`/api/lnd/${a.id}`,'PATCH',{status:'published'});
-  const b=(await admin('/api/lnd','POST',{kind:'lp',slug:'gnss-vendors-us',data:page({purpose:'vendor-general',geo:{state:''},title:'Vendors',page:{blocks:[{id:'h',type:'hero',d:{headline:'Sell to surveyors'}},{id:'o',type:'onboard',d:{title:'Apply',button:'Apply now'}}],meta:{title:'Sell to surveyors',description:'Reach firms.'},facts:{state:'',stateName:'United States',place:'the United States'}}})})).item;
+  const b=(await admin('/api/lnd','POST',{kind:'lp',slug:'gnss-vendors-us',data:page({purpose:'vendor-general',geo:{state:''},title:'Vendors',page:{blocks:[{id:'h',type:'hero',d:{headline:'Sell to surveyors'}},{id:'o',type:'onboard',d:{title:'Apply',button:'Apply now'}}],meta:{title:'Sell to surveyors',description:'Reach firms.'},facts:{state:'',stateName:'United States',place:'the United States'},checked:true}})})).item;
   await admin(`/api/lnd/${b.id}`,'PATCH',{status:'published'});
   await admin(`/api/lnd/${a.id}`,'PATCH',{slug:'denver-fence-survey-co'});
 
@@ -138,6 +138,6 @@ test('the master switch empties the public site', async()=>{
 
 test('middleware.js only claims the new paths and points at the backend', ()=>{
   const src=readFileSync(new URL('../middleware.js',import.meta.url),'utf8');
-  assert.match(src,/matcher: \['\/survey', '\/survey\/:path\*', '\/sitemap.xml', '\/robots.txt', '\/llms.txt'\]/);
+  assert.match(src,/matcher: \['\/survey', '\/survey\/:path\*', '\/surveyor\/:path\*', '\/surveyors', '\/jobs\/:path\*', '\/jobs.xml', '\/sitemap.xml', '\/robots.txt', '\/llms.txt'\]/);
   assert.match(src,/h7eggk0pal4mop14xi4q\.c\.websim\.com/);
 });

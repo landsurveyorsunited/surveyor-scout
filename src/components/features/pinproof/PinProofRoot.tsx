@@ -26,11 +26,14 @@ export type PinProofSubView =
 interface PinProofRootProps {
   initialPropertyId?: string;
   onExit?: () => void;
+  /** Opens the app's sign-in dialog; the survey request form needs an account. */
+  onSignIn?: () => void;
 }
 
 export const PinProofRoot: React.FC<PinProofRootProps> = ({
   initialPropertyId,
-  onExit
+  onExit,
+  onSignIn
 }) => {
   const [subView, setSubView] = useState<PinProofSubView>(initialPropertyId ? 'card' : 'landing');
   const [properties, setProperties] = useState<PinProofRecord[]>([]);
@@ -253,6 +256,7 @@ export const PinProofRoot: React.FC<PinProofRootProps> = ({
           <PinProofSurveyRequest
             initialAddress={requestPresetAddress}
             onSubmitRequest={handleSubmitSurveyRequest}
+            onSignIn={onSignIn}
             onCancel={() => handleNavigate('landing')}
           />
         )}

@@ -3,10 +3,15 @@
 //   /survey                   hub: every state (and nationwide pages) with published pages
 //   /survey/<st>              state hub: that state's survey facts and its pages
 //   /survey/<st>/<slug>       a published landing page (old slugs and wrong states 301 to the right address)
+//   /surveyor/<slug>          a firm's public profile (indexable once it has confirmed services, office and contact)
+//   /surveyors                every complete firm profile, by state
+//   /jobs/<slug>              a job post with Google's JobPosting data (jobs imported from other boards are noindex)
+//   /jobs.xml                 outbound job feed (Indeed-style XML) of jobs posted on Surveyor Scout, for aggregators
 //   /sitemap.xml /robots.txt /llms.txt
 // Data comes from the Surveyor Scout API (published pages only). Uses the same block, stats and JSON-LD code as the app.
 import { view, purposeOf, statsFor, headFor, pageUrl, stateDir, SITE, AUDIENCES, money, surveySystem } from '../src/services/lpBlocks.ts';
 import { US_STATES } from '../src/utils/usStates.ts';
+import { replyLine } from '../src/utils/replyLine.ts';
 
 const STATE = Object.fromEntries(US_STATES.map(s => [s.abbr, s.name]));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -137,13 +142,145 @@ function leadForm(slug, projectType, f, button) {
 <label for="lf-timing">When do you need it?</label><select id="lf-timing" name="timing">${TIMINGS.map(([k, l]) => `<option value="${k}"${k === 'two_weeks' ? ' selected' : ''}>${l}</option>`).join('')}</select>
 <label for="lf-msg">Anything we should know? (optional)</label><textarea id="lf-msg" name="message" rows="3"></textarea>
 <label style="display:flex;gap:.5rem;align-items:flex-start"><input type="checkbox" name="consent" style="width:auto;margin-top:.3rem">Licensed surveyors may contact me about this request.</label>
+<input name="hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
 <p><button class="btn" type="submit">${esc(button || 'Send request')}</button></p><p id="lf-out" role="status" class="mut"></p></form>
 <noscript><p><a href="${app(`/lp/${encodeURIComponent(slug)}`)}">Open the request form</a></p></noscript>
 <script>document.getElementById('lf').addEventListener('submit',async e=>{e.preventDefault();const F=e.target,o=document.getElementById('lf-out'),v=n=>F[n].value.trim(),p=v('place'),zip=/^\\d{5}$/.test(p)?p:'';
 if(!v('name')||!(v('email')||v('phone'))||!p||!v('state')||!F.consent.checked){o.textContent='Add your name, an email or phone, city or ZIP, state, and tick the box.';return;}
 o.textContent='Sending…';const u=new URLSearchParams(location.search),utm={};for(const k of['source','medium','campaign','term','content'])if(u.get('utm_'+k))utm[k]=u.get('utm_'+k).slice(0,80);
-try{const r=await fetch('/api/lnd/lead',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind:'lp',slug:${JSON.stringify(slug)},projectType:${JSON.stringify(projectType || 'not_sure')},timing:v('timing'),message:v('message'),consent:true,utm,site:{city:zip?'':p,zip,state:v('state')},contact:{name:v('name'),email:v('email'),phone:v('phone')}})});
+try{const r=await fetch('/api/lnd/lead',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind:'lp',slug:${JSON.stringify(slug)},projectType:${JSON.stringify(projectType || 'not_sure')},timing:v('timing'),message:v('message'),consent:true,utm,hp:F.hp.value,sid:(()=>{try{return localStorage.lfs||(localStorage.lfs=Math.random().toString(36).slice(2))}catch{return''}})(),site:{city:zip?'':p,zip,state:v('state')},contact:{name:v('name'),email:v('email'),phone:v('phone')}})});
 const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Could not send. Try again.');F.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=true);o.textContent='Thanks! We saved your request and a local surveyor will be in touch.';}catch(err){o.textContent=err.message;}});</script>`;
+}
+
+/* ---- firm profiles ---- */
+const chip = t => `<li style="display:inline-block;margin:0 .4rem .4rem 0;padding:.2rem .7rem;border:1px solid var(--line);border-radius:999px;font-size:.85rem">${esc(t)}</li>`;
+async function firmPages(get, slug, hdr) {
+  const org = { '@type': 'Organization', '@id': `${SITE}/#org`, name: 'Surveyor Scout', url: `${SITE}/` };
+  if (!slug) {
+    const r = await get('/api/public/surveyors');
+    if (!Array.isArray(r?.firms)) return unavailable(hdr);
+    const by = {};
+    for (const f of r.firms) (by[f.state || '—'] ||= []).push(f);
+    const states = Object.keys(by).sort((a, b) => (STATE[a] || a).localeCompare(STATE[b] || b));
+    const title = 'Land surveyors by state · Surveyor Scout';
+    const description = 'Licensed land surveying firms by state, with their services, office and contact details.';
+    const ld = { '@context': 'https://schema.org', '@graph': [org, { '@type': 'CollectionPage', name: title, url: `${SITE}/surveyors`, description },
+      { '@type': 'ItemList', itemListElement: r.firms.map((f, i) => ({ '@type': 'ListItem', position: i + 1, name: f.name, url: `${SITE}/surveyor/${encodeURIComponent(f.slug)}` })) }] };
+    const body = `${crumbs([{ name: 'Surveyor Scout', href: '/' }, { name: 'Surveyors by state' }])}<main><section class="hero"><div class="w"><h1>Land surveyors by state</h1><p class="sub">Firms with confirmed services, an office and a way to reach them.</p>
+${states.length ? states.map(st => `<h2 id="${attr(st.toLowerCase())}">${esc(STATE[st] || st)}</h2><ul class="links">${by[st].sort((a, b) => a.name.localeCompare(b.name)).map(f => `<li><a href="/surveyor/${attr(encodeURIComponent(f.slug))}">${esc(f.name)}</a>${f.city ? ` <span class="mut">${esc(f.city)}</span>` : ''}</li>`).join('')}</ul>`).join('') : `<p>Profiles are on their way. <a href="${app('/directory')}">Search the directory</a></p>`}</div></section></main>`;
+    return html(shell({ title, description, canonical: `${SITE}/surveyors`, ld, body, noindex: !r.firms.length }), 200, hdr);
+  }
+  const r = await get(`/api/public/surveyor/${encodeURIComponent(slug)}`);
+  if (!r || r.__status >= 500) return unavailable(hdr);
+  const f = r.firm;
+  if (!f) return notFound(hdr);
+  if (f.slug && f.slug !== slug) return moved(`/surveyor/${encodeURIComponent(f.slug)}`);
+  const a = f.address || {}, st = a.state || '', stName = STATE[st] || st, place = [a.city, st].filter(Boolean).join(', ');
+  const discipline = f.services.length ? 'Land surveying' : 'Surveying';
+  const url = `${SITE}/surveyor/${encodeURIComponent(f.slug)}`, inApp = app(`/surveyor/${encodeURIComponent(f.slug)}`);
+  const title = `${f.name} · ${discipline}${place && !f.officeUnconfirmed ? ` in ${place}` : ''}`;
+  const description = [`${f.name}${place && !f.officeUnconfirmed ? `, ${place}` : ''}.`, f.services.length ? `${f.services.slice(0, 4).join(', ')}.` : '',
+    f.serviceArea.length ? `Serving ${f.serviceArea.slice(0, 3).join(', ')}.` : '', f.phone ? `Call ${f.phone}.` : ''].filter(Boolean).join(' ').slice(0, 300);
+  const tel = f.phone ? `tel:${f.phone.replace(/[^\d+]/g, '')}` : '', site = /^https?:\/\//i.test(f.website) ? f.website : '';
+  const cta = [tel && `<a class="btn" href="${attr(tel)}">Call ${esc(f.phone)}</a>`,
+    f.quotes && `<a class="btn${tel ? ' ghost' : ''}" href="${attr(`${inApp}?quote=1`)}">Request a quote</a>`,
+    site && `<a class="btn ghost" href="${attr(site)}" rel="nofollow noopener">Visit website</a>`].filter(Boolean).join('');
+  const street = [a.street, place, a.zip].filter(Boolean).join(', ');
+  const body = `${crumbs([{ name: 'Surveyor Scout', href: '/' }, { name: 'Surveyors', href: '/surveyors' }, ...(st ? [{ name: stName, href: `/surveyors#${st.toLowerCase()}` }] : []), { name: f.name }])}<main>
+<section class="hero"><div class="w"><p class="eye">${esc(discipline)}${place ? ` · ${esc(f.officeUnconfirmed ? `hiring near ${place}` : `${a.city ? `${a.city}, ` : ''}${stName}`)}` : ''}</p><h1>${esc(f.name)}</h1>
+${f.services.length ? `<ul style="padding:0;list-style:none">${f.services.map(chip).join('')}</ul>` : ''}
+<p class="mut">${f.verified ? '✓ License verified by Surveyor Scout' : 'License not yet verified by Surveyor Scout'} · ${f.claimed ? 'Listing managed by the firm' : 'Unclaimed listing'}${f.reviewCount ? ` · ★ ${f.rating.toFixed(1)} from ${f.reviewCount} review${f.reviewCount === 1 ? '' : 's'}` : ''}</p>
+${f.reply ? `<p class="mut">${esc(replyLine(f.reply))}</p>` : ''}
+${cta ? `<div class="row">${cta}</div>` : '<p class="mut">No contact details on file yet.</p>'}</div></section>
+${street || f.serviceArea.length || f.serviceRadius ? `<section><div class="w"><h2>Office and service area</h2><table>${!f.officeUnconfirmed && street ? `<tr><th>Office</th><td>${esc(street)}</td></tr>` : ''}${f.serviceArea.length ? `<tr><th>Areas served</th><td>${f.serviceArea.map(esc).join(' · ')}</td></tr>` : ''}${f.serviceRadius && a.city && !f.officeUnconfirmed ? `<tr><th>Travel</th><td>Within ${f.serviceRadius} miles of ${esc(a.city)}</td></tr>` : ''}</table></div></section>` : ''}
+${f.about ? `<section><div class="w"><h2>About ${esc(f.name)}</h2><p class="sub">${esc(f.about)}</p></div></section>` : ''}
+${f.portfolio.length ? `<section><div class="w"><h2>Projects</h2><ul class="grid">${f.portfolio.map(p => `<li class="card"><h3>${esc(p.title)}</h3>${p.description ? `<p>${esc(p.description)}</p>` : ''}</li>`).join('')}</ul></div></section>` : ''}
+${r.reviews.length ? `<section><div class="w"><h2>Reviews</h2><ul class="grid">${r.reviews.map(v => `<li class="card"><p><b>${'★'.repeat(v.rating)}</b> <span class="mut">${esc(v.username)} · ${esc(day(v.at))}</span></p><p>${esc(v.text)}</p></li>`).join('')}</ul><p><a href="${attr(inApp)}">Read all reviews or write one</a></p></div></section>` : ''}
+${f.jobs.length ? `<section><div class="w"><h2>Jobs at ${esc(f.name)}</h2><ul class="links">${f.jobs.map(j => `<li><a href="${attr(app(`/job/${encodeURIComponent(j.slug)}`))}">${esc(j.title)}</a>${j.location ? ` <span class="mut">${esc(j.location)}</span>` : ''}</li>`).join('')}</ul></div></section>` : ''}
+<section><div class="w"><p>${f.claimed ? '' : `Work at ${esc(f.name)}? <a href="${attr(inApp)}">Claim this listing</a> to add your services and receive quote requests. · `}<a href="${attr(inApp)}">Open in Surveyor Scout</a></p></div></section></main>`;
+  const biz = { '@type': 'LocalBusiness', '@id': `${url}#firm`, name: f.name, url, ...(f.phone ? { telephone: f.phone } : {}), ...(site ? { sameAs: [site] } : {}), ...(f.about ? { description: f.about.slice(0, 500) } : {}),
+    ...(!f.officeUnconfirmed && a.city ? { address: { '@type': 'PostalAddress', ...(a.street ? { streetAddress: a.street } : {}), addressLocality: a.city, addressRegion: st, ...(a.zip ? { postalCode: a.zip } : {}), addressCountry: 'US' } } : {}),
+    ...(f.geo ? { geo: { '@type': 'GeoCoordinates', latitude: f.geo.lat, longitude: f.geo.lng } } : {}), ...(f.serviceArea.length ? { areaServed: f.serviceArea } : {}),
+    ...(f.services.length ? { makesOffer: f.services.map(x => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: x } })) } : {}),
+    ...(f.reviewCount ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: f.rating, reviewCount: f.reviewCount, bestRating: 5, worstRating: 1 } } : {}) };
+  const ld = { '@context': 'https://schema.org', '@graph': [org, ...(f.ready ? [biz] : []), { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Surveyor Scout', item: `${SITE}/` }, { '@type': 'ListItem', position: 2, name: 'Surveyors', item: `${SITE}/surveyors` }, { '@type': 'ListItem', position: 3, name: f.name, item: url }] }] };
+  return html(shell({ title, description, canonical: url, ld, body, noindex: !f.ready, metaTags: st ? { 'geo.region': `US-${st}`, ...(a.city && !f.officeUnconfirmed ? { 'geo.placename': a.city } : {}) } : {} }), 200, hdr);
+}
+
+/* ---- job posts ---- */
+// Every open job posted on Surveyor Scout (not imported ones), up to 2,000. Null if the backend is down.
+async function ownJobs(get) {
+  const out = [];
+  let after = '';
+  for (let page = 0; page < 10; page++) {
+    const r = await get(`/api/jobs?limit=200${after ? `&after=${encodeURIComponent(after)}` : ''}`, 5000);
+    if (!Array.isArray(r?.jobs)) return page ? out : null;
+    out.push(...r.jobs.filter(j => j.sourcing?.kind === 'native' && j.slug));
+    if (!r.nextCursor) break;
+    after = r.nextCursor;
+  }
+  return out;
+}
+const cdata = v => `<![CDATA[${String(v ?? '').replace(/]]>/g, ']]]]><![CDATA[>')}]]>`;
+const FEED_TYPE = { 'Full-time': 'fulltime', 'Part-time': 'parttime', Contract: 'contract', Temporary: 'temporary', Internship: 'internship' };
+// The XML most job aggregators accept (Indeed's format; also ZipRecruiter, Talent.com, Jooble, Adzuna).
+function jobFeed(jobs) {
+  const items = jobs.map(j => {
+    const city = j.workLocation?.city || j.reportingOffice?.city || String(j.location || '').split(',')[0].trim();
+    const st = String(j.workLocation?.state || j.reportingOffice?.state || (String(j.location || '').match(/,\s*([A-Za-z]{2})\b/) || [])[1] || '').toUpperCase();
+    const pay = payOf(j), money = n => `$${Math.round(n).toLocaleString('en-US')}`;
+    return `<job><title>${cdata(j.title)}</title><date>${cdata(new Date(j.publishedAt || j.postedDate || Date.now()).toUTCString())}</date><referencenumber>${cdata(j.id)}</referencenumber>
+<url>${cdata(`${SITE}/jobs/${encodeURIComponent(j.slug)}?utm_source=feed`)}</url><company>${cdata(j.companyName)}</company><city>${cdata(city)}</city><state>${cdata(st)}</state><country>${cdata('US')}</country>
+<description>${cdata(String(j.description || '').split(/\n{2,}/).map(x => `<p>${esc(x.trim())}</p>`).join(''))}</description>${pay ? `<salary>${cdata(`${money(pay.min)}${pay.max > pay.min ? ` - ${money(pay.max)}` : ''} per ${pay.unit === 'HOUR' ? 'hour' : 'year'}`)}</salary>` : ''}${FEED_TYPE[j.employmentType] ? `<jobtype>${cdata(FEED_TYPE[j.employmentType])}</jobtype>` : ''}${j.workStyle === 'remote' || j.isRemote ? `<remotetype>${cdata('Fully remote')}</remotetype>` : ''}${j.expiresAt ? `<expirationdate>${cdata(j.expiresAt.slice(0, 10))}</expirationdate>` : ''}<category>${cdata('Land Surveying')}</category></job>`;
+  });
+  return `<?xml version="1.0" encoding="utf-8"?>\n<source><publisher>Surveyor Scout</publisher><publisherurl>${SITE}</publisherurl><lastBuildDate>${new Date().toUTCString()}</lastBuildDate>\n${items.join('\n')}\n</source>\n`;
+}
+// Pay from the structured fields, else from text like "$65,000 - $78,000" or "$28-$36/hr". Null when unknown,
+// because Google rejects words like "Competitive" as a salary.
+export function payOf(j) {
+  const c = j.compensation;
+  if (c && (c.type === 'annual' || c.type === 'hourly') && (c.min || c.max)) return { min: c.min || c.max, max: c.max || c.min, unit: c.type === 'hourly' ? 'HOUR' : 'YEAR' };
+  const t = String(j.salaryRange || '').replace(/,/g, ''), d = t.indexOf('$');
+  if (d < 0) return null;
+  const n = [...t.slice(d).matchAll(/(\d+(?:\.\d+)?)\s*(k)?\b/gi)].map(m => parseFloat(m[1]) * (m[2] ? 1000 : 1)).filter(x => x > 0);
+  if (!n.length) return null;
+  return { min: Math.min(...n.slice(0, 2)), max: Math.max(...n.slice(0, 2)), unit: /hr|hour/i.test(t) ? 'HOUR' : 'YEAR' };
+}
+const EMPLOYMENT = { 'Full-time': 'FULL_TIME', 'Part-time': 'PART_TIME', Contract: 'CONTRACTOR', Temporary: 'TEMPORARY', Internship: 'INTERN', full_time: 'FULL_TIME', part_time: 'PART_TIME', contract: 'CONTRACTOR', temporary: 'TEMPORARY', internship: 'INTERN' };
+async function jobPage(get, slug, hdr) {
+  const r = await get(`/api/jobs/${encodeURIComponent(slug)}`);
+  if (r?.__status === 410) return html(shell({ title: 'This job is closed · Surveyor Scout', description: 'This job is no longer accepting applications.', canonical: `${SITE}/jobs/${encodeURIComponent(slug)}`, ld: { '@context': 'https://schema.org', '@type': 'WebPage' }, noindex: true,
+    body: `<main class="w"><section class="hero"><h1>This job is closed</h1><p><a class="btn" href="${app('/jobs')}">See open surveying jobs</a></p></section></main>` }), 410, hdr);
+  if (!r || r.__status >= 500) return unavailable(hdr);
+  const j = r.job;
+  if (!j) return notFound(hdr);
+  if (j.slug && j.slug !== slug) return moved(`/jobs/${encodeURIComponent(j.slug)}`);
+  const native = j.sourcing?.kind === 'native', url = `${SITE}/jobs/${encodeURIComponent(j.slug || j.id)}`, inApp = app(`/job/${encodeURIComponent(j.slug || j.id)}?utm_source=www`);
+  const city = j.workLocation?.city || j.reportingOffice?.city || String(j.location || '').split(',')[0].trim();
+  const st = String(j.workLocation?.state || j.reportingOffice?.state || (String(j.location || '').match(/,\s*([A-Za-z]{2})\b/) || [])[1] || '').toUpperCase();
+  const remote = j.workStyle === 'remote' || j.isRemote, place = remote ? 'Remote' : [city, st].filter(Boolean).join(', ');
+  const pay = payOf(j), fmt = n => `$${n >= 1000 ? Math.round(n).toLocaleString('en-US') : n}`;
+  const payText = pay ? `${fmt(pay.min)}${pay.max > pay.min ? `–${fmt(pay.max)}` : ''}${pay.unit === 'HOUR' ? ' an hour' : ' a year'}` : '';
+  const type = j.employmentType || '';
+  const title = `${j.title} · ${j.companyName}${place ? ` · ${place}` : ''}`;
+  const description = `${j.companyName} is hiring a ${j.title}${place ? ` in ${place}` : ''}.${payText ? ` Pay ${payText}.` : ''} ${String(j.description || '').replace(/\s+/g, ' ').slice(0, 180)}`.slice(0, 300);
+  const paras = String(j.description || '').split(/\n{2,}|\r\n\r\n/).map(x => x.trim()).filter(Boolean);
+  const body = `${crumbs([{ name: 'Surveyor Scout', href: '/' }, { name: 'Jobs', href: app('/jobs') }, { name: j.title }])}<main>
+<section class="hero"><div class="w"><p class="eye">${esc(j.companyName)}${place ? ` · ${esc(place)}` : ''}</p><h1>${esc(j.title)}</h1>
+<p class="sub">${payText ? `<b>${esc(payText)}</b>` : '<span class="mut">Pay not stated</span>'}${type ? ` · ${esc(type)}` : ''}</p>
+<p class="mut">Posted ${esc(day(j.publishedAt))}${j.expiresAt ? ` · open until ${esc(day(j.expiresAt))}` : ''}${native ? '' : ` · ${esc(j.sourcing?.label || 'Imported from another job board')}`}</p>
+<div class="row"><a class="btn" href="${attr(inApp)}">${native ? 'Apply on Surveyor Scout' : 'View and apply'}</a>${j.companySlug ? `<a class="btn ghost" href="/surveyor/${attr(encodeURIComponent(j.companySlug))}">About ${esc(j.companyName)}</a>` : ''}</div></div></section>
+${paras.length ? `<section><div class="w"><h2>About the job</h2>${paras.map(x => `<p>${esc(x)}</p>`).join('')}</div></section>` : ''}</main>`;
+  const posting = { '@type': 'JobPosting', title: j.title, description: paras.map(x => `<p>${esc(x)}</p>`).join('') || esc(j.title), identifier: { '@type': 'PropertyValue', name: 'Surveyor Scout', value: j.id },
+    datePosted: String(j.publishedAt || '').slice(0, 10), ...(j.expiresAt ? { validThrough: j.expiresAt } : {}), ...(EMPLOYMENT[type] ? { employmentType: EMPLOYMENT[type] } : {}),
+    hiringOrganization: { '@type': 'Organization', name: j.companyName, ...(j.companySlug ? { url: `${SITE}/surveyor/${encodeURIComponent(j.companySlug)}` } : {}), ...(/^https?:\/\//.test(j.firmWebsite || '') ? { sameAs: j.firmWebsite } : {}) },
+    ...(remote ? { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: { '@type': 'Country', name: 'USA' } } : {}),
+    ...(city || st ? { jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', ...(city ? { addressLocality: city } : {}), ...(st ? { addressRegion: st } : {}), addressCountry: 'US' } } } : {}),
+    ...(pay ? { baseSalary: { '@type': 'MonetaryAmount', currency: 'USD', value: { '@type': 'QuantitativeValue', minValue: pay.min, maxValue: pay.max, unitText: pay.unit } } } : {}),
+    directApply: native, url };
+  // Google only wants job markup on the site that hosts the job, so imported posts get none and aren't indexed.
+  const ld = { '@context': 'https://schema.org', '@graph': [...(native ? [posting] : []), { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Surveyor Scout', item: `${SITE}/` }, { '@type': 'ListItem', position: 2, name: j.title, item: url }] }] };
+  return html(shell({ title, description, canonical: url, ld, body, noindex: !native, metaTags: st ? { 'geo.region': `US-${st}` } : {} }), 200, hdr);
 }
 
 /* ---- data ---- */
@@ -161,6 +298,7 @@ const html = (body, status = 200, extra = {}) => new Response(body, { status, he
 const text = (body, type, extra = {}) => new Response(body, { headers: { 'content-type': `${type}; charset=utf-8`, 'cache-control': CACHE, ...extra } });
 const moved = to => new Response(null, { status: 301, headers: { location: to, 'cache-control': CACHE } });
 const notFound = (noindex) => html(shell({ title: 'Page not found · Surveyor Scout', description: 'This page is not available.', canonical: `${SITE}/survey`, ld: { '@context': 'https://schema.org', '@type': 'WebPage' }, noindex: true, body: `<main class="w"><h1>Page not found</h1><p><a href="/survey">See surveys by state</a></p></main>` }), 404, noindex);
+const unavailable = hdr => new Response('Temporarily unavailable. Please try again in a few minutes.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '120', 'cache-control': 'no-store', ...hdr } });
 const stateName = st => (st === 'us' ? 'United States' : STATE[st.toUpperCase()] || '');
 const placeOf = it => it.place || (it.geo?.city ? `${it.geo.city}, ${it.geo.state}` : it.geo?.county ? `${it.geo.county} County, ${it.geo.state}` : stateName(stateDir(it.geo?.state)));
 
@@ -178,13 +316,34 @@ export async function handle(request, { api, fetchImpl = fetch }) {
     return text(`${ai.map(a => `User-agent: ${a}\nAllow: /\nDisallow: /api/\n`).join('\n')}\nUser-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE}/sitemap.xml\n`, 'text/plain');
   }
 
+  // Firm profiles don't depend on the landing-page feed.
+  const fm = path.match(/^\/surveyor\/([^/]{1,200})$/);
+  if (fm || path === '/surveyors') return firmPages(get, fm ? decodeURIComponent(fm[1]) : '', hdr);
+  if (path === '/jobs.xml') {
+    const jobs = await ownJobs(get);
+    if (!jobs) return unavailable(hdr);
+    return text(jobFeed(jobs), 'application/xml', hdr);
+  }
+  const jm = path.match(/^\/jobs\/([^/]{1,200})$/);
+  if (jm) return jobPage(get, decodeURIComponent(jm[1]), hdr);
+
   const pub = await get('/api/lnd/pub');
+  // Backend down or slow: say so (503) rather than serve an empty sitemap or 404s that search engines would cache.
+  const down = () => unavailable(hdr);
+  if (!Array.isArray(pub?.items)) return down();
   const items = Array.isArray(pub?.items) ? pub.items : [];
   const byState = {};
   for (const it of items) (byState[stateDir(it.geo?.state)] ||= []).push(it);
 
   if (path === '/sitemap.xml') {
+    const fl = await get('/api/public/surveyors');
+    if (!Array.isArray(fl?.firms)) return down();
+    const jl = await ownJobs(get);
+    if (!jl) return down();
     const urls = [
+      ...jl.map(j => ({ loc: `${SITE}/jobs/${encodeURIComponent(j.slug)}`, pri: '0.6', at: j.publishedAt || j.postedDate })),
+      ...(fl.firms.length ? [{ loc: `${SITE}/surveyors`, pri: '0.6', at: fl.firms[0]?.at }] : []),
+      ...fl.firms.map(f => ({ loc: `${SITE}/surveyor/${encodeURIComponent(f.slug)}`, pri: '0.5', at: f.at })),
       { loc: `${SITE}/`, pri: '1.0' }, { loc: `${SITE}/survey`, pri: '0.8', at: items[0]?.at },
       ...Object.entries(byState).map(([st, list]) => ({ loc: `${SITE}/survey/${st}`, pri: '0.7', at: list[0]?.at })),
       ...items.map(it => ({ loc: pageUrl(it.slug, it.geo), pri: '0.6', at: it.at })),
@@ -195,7 +354,7 @@ export async function handle(request, { api, fetchImpl = fetch }) {
   if (path === '/llms.txt') {
     const lines = [`# Surveyor Scout`, '', '> Surveyor Scout is a directory and jobs site for land surveying in the United States. It connects property owners with licensed land surveyors (boundary, fence, ALTA, topographic, elevation certificate, construction staking and more) and connects surveyors with jobs.', '',
       'Facts on these pages come from Surveyor Scout data (directory firm counts, 90-day search counts, current job listings, anonymized quotes when at least 5 exist from 3 firms) and from state statutes, each cited on the page. Pages name the licensed surveyor who reviewed them.', '',
-      '## Hubs', `- [Land surveying by state](${SITE}/survey)`, ...Object.keys(byState).sort().map(st => `- [${stateName(st)}](${SITE}/survey/${st})`), '', '## Pages',
+      '## Hubs', `- [Land surveying by state](${SITE}/survey)`, `- [Land surveyors by state](${SITE}/surveyors)`, ...Object.keys(byState).sort().map(st => `- [${stateName(st)}](${SITE}/survey/${st})`), '', '## Pages',
       ...items.map(it => `- [${it.meta?.title || it.title}](${pageUrl(it.slug, it.geo)}): ${it.meta?.description || ''}`), '', '## App', `- [Find a surveyor](${SITE}/#/directory)`, `- [Surveying jobs](${SITE}/#/jobs)`];
     return text(lines.join('\n') + '\n', 'text/plain', hdr);
   }
@@ -239,6 +398,7 @@ ${Object.entries(groups).map(([g, its]) => `<section><div class="w"><h2>${esc(g)
   }
 
   const r = await get(`/api/lnd/lp/${encodeURIComponent(slug)}`);
+  if (!r || r.__status >= 500) return down();
   if (r?.redirect) { const to = items.find(x => x.slug === r.redirect); return moved(pageUrl(r.redirect, to?.geo || { state: st === 'us' ? '' : st }).replace(SITE, '')); }
   if (!r?.item?.data) return notFound(hdr);
   const item = { ...r.item.data, slug: r.item.slug, at: r.item.at };

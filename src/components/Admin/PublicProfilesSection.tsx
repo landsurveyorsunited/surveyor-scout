@@ -33,11 +33,11 @@ export const PublicProfilesSection: React.FC<{
     <section className="mb-8 space-y-2">
       <h4 className="text-sm font-bold text-gray-200">Public profile domain (search)</h4>
       <p className="text-xs text-gray-400">
-        Websim pages can't appear in search results. Deploy <code>ops/profiles-worker.js</code> on a domain you control, then save that domain here.
-        Firm links, share links, canonical tags and the sitemap at <code>&lt;domain&gt;/sitemap.xml</code> switch to <code>&lt;domain&gt;/surveyor/&lt;slug&gt;</code>.
+        Firm profiles are crawlable pages on the Vercel site at <code>/surveyor/&lt;slug&gt;</code>. Once it's deployed, save <code>https://www.surveyorscout.com</code> here
+        so firm links, share links and canonical tags in the app point at them.
       </p>
       <input className={input} type="url" inputMode="url" value={domain} onChange={(e) => setDomain(e.target.value)}
-        placeholder="https://surveyors.yourdomain.com" spellCheck={false} autoComplete="off" aria-label="Public profile domain" />
+        placeholder="https://www.surveyorscout.com" spellCheck={false} autoComplete="off" aria-label="Public profile domain" />
       <button className={`${btn} bg-brand-accent text-black`} disabled={busy || domain.trim().replace(/\/+$/, '') === saved}
         onClick={() => onSave(domain.trim())}>Save profile domain</button>
       {info && (

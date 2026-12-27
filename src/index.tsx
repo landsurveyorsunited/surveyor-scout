@@ -8,6 +8,9 @@ import { startWebsimCornerWatch } from './services/websimCorner.ts';
 import App from './App.tsx';
 import { ToastProvider } from './components/Toast.tsx';
 import ErrorBoundary from './components/ErrorBoundary.tsx';
+import { installErrorReporting } from './services/errorReport.ts';
+
+installErrorReporting();
 
 // Shared tool and landing page links (?tool=<slug>, ?lp=<slug>) open their hash routes; UTM tags stay in the query.
 (() => {

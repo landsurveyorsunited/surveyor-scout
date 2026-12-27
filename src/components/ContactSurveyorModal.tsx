@@ -52,6 +52,8 @@ export const ContactSurveyorModal: React.FC<ContactSurveyorModalProps> = ({
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [isQueued, setIsQueued] = useState(false);
+  const [hp, setHp] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<'phone' | 'email' | null>(null);
 
@@ -64,6 +66,7 @@ export const ContactSurveyorModal: React.FC<ContactSurveyorModalProps> = ({
   useEffect(() => {
     if (!isOpen || !company) return;
     setIsSuccess(false);
+    setIsQueued(false);
     setErrorMessage(null);
     setFormData((prev) => ({
       name: user?.name || prev.name || '',
@@ -126,7 +129,7 @@ export const ContactSurveyorModal: React.FC<ContactSurveyorModalProps> = ({
 
     setIsSubmitting(true);
     try {
-      await contactService.sendMessage({
+      const sent = await contactService.sendMessage({
         companyId: company.id,
         companyName: company.name,
         senderName: formData.name.trim(),
@@ -134,7 +137,8 @@ export const ContactSurveyorModal: React.FC<ContactSurveyorModalProps> = ({
         senderPhone: formData.phone.trim(),
         projectType: formData.projectType,
         message: formData.message.trim(),
-      });
+      }, { hp });
+      setIsQueued(!!sent.queued);
       setIsSuccess(true);
     } catch (err) {
       console.error('Failed to send contact message:', err);
@@ -344,11 +348,22 @@ export const ContactSurveyorModal: React.FC<ContactSurveyorModalProps> = ({
           <div className="w-14 h-14 bg-emerald-500 text-black rounded-full flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/20">
             <CheckCircle2 className="w-8 h-8" />
           </div>
-          <h3 className="text-xl font-bold text-white">Delivered to {company.name}</h3>
-          <p className="text-sm text-gray-300 max-w-md mx-auto">
-            Your {formData.projectType} inquiry is in the firm's Surveyor Scout inbox. They can reply to{' '}
-            <span className="text-white font-semibold">{formData.email}</span>.
-          </p>
+          {isQueued ? (
+            <>
+              <h3 className="text-xl font-bold text-white">Saved on this device</h3>
+              <p className="text-sm text-gray-300 max-w-md mx-auto">
+                You're offline, so your {formData.projectType} inquiry hasn't reached {company.name} yet. It will send automatically when you're back online.
+              </p>
+            </>
+          ) : (
+            <>
+              <h3 className="text-xl font-bold text-white">Delivered to {company.name}</h3>
+              <p className="text-sm text-gray-300 max-w-md mx-auto">
+                Your {formData.projectType} inquiry is in the firm's Surveyor Scout inbox. They can reply to{' '}
+                <span className="text-white font-semibold">{formData.email}</span>.
+              </p>
+            </>
+          )}
         </div>
       ) : company.inquiryDelivery !== 'inbox' ? (
         // No owner account to receive a message: don't offer a form that goes nowhere.
@@ -367,6 +382,9 @@ export const ContactSurveyorModal: React.FC<ContactSurveyorModalProps> = ({
               Recipient: {company.name}
             </span>
           </div>
+
+          <input type="text" name="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={hp}
+            onChange={(e) => setHp(e.target.value)} style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, opacity: 0 }} />
 
           {errorMessage && (
             <div className="flex items-start gap-2 p-3 rounded-xl bg-red-950/50 border border-red-700/60 text-red-200 text-xs sm:text-sm">

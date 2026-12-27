@@ -68,6 +68,7 @@ i18n
     }
   });
 
-if (typeof document !== 'undefined') document.documentElement.lang = browserLang;
+// The page stays lang="en": only a handful of strings are translated, so announcing another
+// language would mislead screen readers and search engines.
 
 export default i18n;

@@ -322,11 +322,42 @@ const TestSection: React.FC = () => {
   );
 };
 
+/** The server's AI prompts live in data/server-text.json; this pushes that file to the backend. */
+const AiInstructions: React.FC = () => {
+  const [missing, setMissing] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    api<{ missing: string[] }>('/api/admin/server-text').then((r) => setMissing(r.missing || [])).catch((e) => setResult({ ok: false, text: e.message }));
+  }, []);
+  const update = async () => {
+    setBusy(true); setResult(null);
+    try {
+      const res = await fetch('./data/server-text.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`Could not read data/server-text.json (${res.status}).`);
+      const r = await api<{ missing: string[] }>('/api/admin/server-text', { method: 'PUT', body: { text: await res.json() } });
+      setMissing(r.missing || []);
+      setResult(r.missing?.length ? { ok: false, text: `Updated, but still missing: ${r.missing.join(', ')}.` } : { ok: true, text: 'AI instructions updated.' });
+    } catch (e: any) { setResult({ ok: false, text: e.message }); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mb-6 rounded-lg border border-gray-800 bg-gray-900/60 p-3 space-y-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="text-xs text-gray-300 flex-1 min-w-[12rem]"><b className="text-gray-100">AI instructions:</b> {missing === null ? 'checking…' : missing.length ? 'missing' : 'loaded'}</p>
+        <button type="button" onClick={update} disabled={busy} className={`${btn} bg-gray-800 text-gray-200 hover:bg-gray-700`}>{busy ? 'Updating…' : 'Update AI instructions from project file'}</button>
+      </div>
+      {missing && missing.length > 0 && <p className="text-xs text-amber-300" role="status">Marvin is running without its instructions ({missing.join(', ')}). Update them from the project file.</p>}
+      {result && <p className={`text-xs ${result.ok ? 'text-emerald-300' : 'text-red-300'}`} role={result.ok ? 'status' : 'alert'}>{result.text}</p>}
+    </div>
+  );
+};
+
 /** Admin home for Marvin: knowledge sources, answer feedback, and a retrieval test. */
 export const MarvinPanel: React.FC = () => {
   const [section, setSection] = useState<Section>('knowledge');
   return (
     <AdminPanel title="Marvin" actions={<Segmented label="Marvin sections" value={section} onChange={setSection} options={SECTIONS} />}>
+      <AiInstructions />
       {section === 'knowledge' && <KnowledgeSection />}
       {section === 'feedback' && <FeedbackSection />}
       {section === 'test' && <TestSection />}

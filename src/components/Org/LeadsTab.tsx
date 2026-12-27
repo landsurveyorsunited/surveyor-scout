@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { directoryV2, TIMING_LABELS } from '../../services/directoryV2.ts';
 import { orgService, type Workspace } from '../../services/orgService.ts';
 import { ownerHub, STAGE_LABELS, STAGE_NEXT, money, minutesLabel, type LeadStage, type Quote, type QuoteItem, type Client } from '../../services/ownerHub.ts';
 import { OpenJobsTab } from './OpenJobsTab.tsx';
+import { api } from '../../services/api.ts';
 import { Field, Notice, StatusChip, LoadingBlock, btnPrimary, btnSecondary, btnDanger, inputCls, fmtDate } from './ui.tsx';
 
 type View = 'pipeline' | 'open' | 'clients' | 'settings';
@@ -57,8 +58,37 @@ const Pipeline: React.FC<{ ws: Workspace; olderMessages?: React.ReactNode; goSet
   const [error, setError] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>('open');
-  const load = useCallback(() => { setError(''); directoryV2.firmInbox(ws.organization.id).then(setData).catch((e) => setError(e.message)); }, [ws.organization.id]);
+  const [olderBusy, setOlderBusy] = useState(false);
+  const [olderError, setOlderError] = useState('');
+  // How many older pages the owner has loaded, so a reload after an update keeps them on screen.
+  const depth = useRef(0);
+  const firmId = ws.organization.id;
+  useEffect(() => { depth.current = 0; }, [firmId]);
+  const load = useCallback(() => {
+    setError('');
+    (async () => {
+      const first = await directoryV2.firmInbox(firmId);
+      let rows = first.inquiries || [];
+      let more = first.more || null;
+      for (let i = 0; i < depth.current && more; i++) {
+        const page = await directoryV2.firmInbox(firmId, more);
+        rows = appendLeads(rows, page.inquiries || []);
+        more = page.more || null;
+      }
+      setData({ ...first, inquiries: rows, more });
+    })().catch((e) => setError(e.message));
+  }, [firmId]);
   useEffect(load, [load]);
+  const loadOlder = async () => {
+    if (!data?.more || olderBusy) return;
+    setOlderBusy(true); setOlderError('');
+    try {
+      const page = await directoryV2.firmInbox(firmId, data.more);
+      depth.current++;
+      setData((d: any) => ({ ...d, inquiries: appendLeads(d?.inquiries || [], page.inquiries || []), more: page.more || null }));
+    } catch (e: any) { setOlderError(e?.message || 'Could not load older requests'); }
+    finally { setOlderBusy(false); }
+  };
 
   const inquiries: any[] = data?.inquiries || [];
   const counts = useMemo(() => {
@@ -87,13 +117,22 @@ const Pipeline: React.FC<{ ws: Workspace; olderMessages?: React.ReactNode; goSet
 
   if (error) return <Notice tone="error">{error} <button className="underline font-bold" onClick={load}>Retry</button></Notice>;
   if (!data) return <LoadingBlock label="Loading requests" />;
-  if (!inquiries.length) return <div className="space-y-4">{offNotice}<p className="text-sm text-gray-400">No quote requests yet. Homeowners find you by the coverage you list under Coverage &amp; availability.</p>{older}</div>;
+  const loadOlderBtn = data.more ? (
+    <div className="space-y-2">
+      <button type="button" className={btnSecondary} disabled={olderBusy} onClick={loadOlder}>{olderBusy ? 'Loading…' : 'Load older requests'}</button>
+      {olderError && <Notice tone="error">{olderError}</Notice>}
+    </div>
+  ) : null;
+  if (!inquiries.length) return <div className="space-y-4">{offNotice}<p className="text-sm text-gray-400">No quote requests yet. Homeowners find you by the coverage you list under Coverage &amp; availability.</p>{loadOlderBtn}{older}</div>;
 
   const chips: [string, string][] = [['open', 'All open'], ...OPEN_STAGES.map((s) => [s, STAGE_LABELS[s]] as [string, string]), ['won', 'Won'], ['closed', 'Lost/Closed']];
   return (
     <div className="space-y-3">
       {offNotice}
-      {data.unread > 0 && <p className="text-sm text-brand-accent font-bold">{data.unread} unread</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        {data.unread > 0 && <p className="text-sm text-brand-accent font-bold">{data.unread} unread</p>}
+        <button type="button" className={`${btnSecondary} ml-auto`} onClick={() => downloadLeadsCsv(inquiries)}>Export CSV</button>
+      </div>
       <div role="group" aria-label="Filter by stage" className="flex flex-wrap gap-1.5">
         {chips.map(([key, label]) => (
           <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
@@ -118,16 +157,46 @@ const Pipeline: React.FC<{ ws: Workspace; olderMessages?: React.ReactNode; goSet
               {isOverdue(r) && <StatusChip tone="warn">Follow-up due {fmtDate(r.followUpAt)}</StatusChip>}
               <StatusChip tone={stageTone(s)}>{stageLabel(r)}</StatusChip>
             </button>
-            {isOpen && <LeadDetail r={r} data={data} reload={load} />}
+            {isOpen && <LeadDetail r={r} data={data} reload={load} firmId={firmId} />}
           </li>
         );
       })}</ul>
+      {loadOlderBtn}
       {older}
     </div>
   );
 };
 
-const LeadDetail: React.FC<{ r: any; data: any; reload: () => void }> = ({ r, data, reload }) => {
+/** Appends an older page, skipping rows already on screen. */
+const appendLeads = (rows: any[], page: any[]) => {
+  const seen = new Set(rows.map((r) => r.id));
+  return [...rows, ...page.filter((r) => !seen.has(r.id))];
+};
+
+/** One CSV cell: neutralises spreadsheet formulas and quotes commas, quotes and line breaks. */
+const csvCell = (v: unknown) => {
+  let t = v == null ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+  return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+};
+
+function downloadLeadsCsv(rows: any[]) {
+  const head = ['Date', 'Reference', 'Status', 'Name', 'Email', 'Phone', 'Street', 'City', 'County', 'State', 'ZIP', 'Project type', 'Timing', 'Value', 'Message'];
+  const lines = rows.map((r) => [
+    r.createdAt ? new Date(r.createdAt).toISOString().slice(0, 10) : '', r.reference, stageLabel(r),
+    r.contact?.name, r.contact?.email, r.contact?.phone,
+    r.site?.street, r.site?.city, r.site?.county, r.site?.state, r.site?.zip,
+    r.projectLabel || r.projectType, TIMING_LABELS[r.timing] || r.timing, r.value, r.message,
+  ].map(csvCell).join(','));
+  const csv = '\ufeff' + [head.join(','), ...lines].join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = `quote-requests-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const LeadDetail: React.FC<{ r: any; data: any; reload: () => void; firmId: string }> = ({ r, data, reload, firmId }) => {
   const s = stageOf(r);
   const [reply, setReply] = useState('');
   const [busy, setBusy] = useState(false);
@@ -222,6 +291,7 @@ const LeadDetail: React.FC<{ r: any; data: any; reload: () => void }> = ({ r, da
           ? <p className="text-xs text-emerald-300">Review requested {fmtDate(r.reviewRequestedAt)}</p>
           : <button type="button" className={btnSecondary} disabled={busy} onClick={() => run(() => ownerHub.requestReview(r.id), 'Review request sent to the homeowner.')}>Ask for a review</button>
       )}
+      {s === 'won' && <InvoiceForm firmId={firmId} inquiryId={r.id} />}
 
       <PrivatePanel r={r} reload={reload} />
 
@@ -311,6 +381,42 @@ const QuoteBuilder: React.FC<{ inquiryId: string; onSent: () => void; onCancel: 
       </div>
       {err && <Notice tone="error">{err}</Notice>}
     </form>
+  );
+};
+
+/** "Send invoice" on a won lead: bills the accepted quote, with an optional deposit. */
+const InvoiceForm: React.FC<{ firmId: string; inquiryId: string }> = ({ firmId, inquiryId }) => {
+  const [open, setOpen] = useState(false);
+  const [deposit, setDeposit] = useState(0);
+  const [days, setDays] = useState('14');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<Msg>(null);
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setMsg(null);
+    try {
+      const n = parseInt(days, 10);
+      const r = await api<{ invoice: { number: string } }>(`/api/org/${encodeURIComponent(firmId)}/invoices`, { body: { inquiryId, depositPercent: deposit, dueDays: Number.isFinite(n) ? n : 14, note: note.trim() } });
+      setMsg({ tone: 'success', text: `Invoice ${r.invoice.number} sent` }); setOpen(false); setNote('');
+    } catch (x: any) { setMsg({ tone: 'error', text: x.message || 'Could not send the invoice' }); } finally { setBusy(false); }
+  };
+  return (
+    <div className="space-y-2">
+      {!open ? <button type="button" className={btnSecondary} onClick={() => { setOpen(true); setMsg(null); }}>Send invoice</button> : (
+        <form className="p-3 rounded-lg border border-brand-accent/40 bg-brand-accent/5 space-y-2" aria-label="Send invoice" onSubmit={send}>
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label="Deposit" className="w-32"><select className={inputCls} value={deposit} onChange={(e) => setDeposit(Number(e.target.value))}>{[0, 25, 50].map((d) => <option key={d} value={d}>{d ? `${d}%` : 'None'}</option>)}</select></Field>
+            <Field label="Due in (days)" className="w-32"><input className={inputCls} type="number" min={0} max={90} value={days} onChange={(e) => setDays(e.target.value)} /></Field>
+            <Field label="Note (optional)" className="flex-1 min-w-[12rem]"><input className={inputCls} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+          </div>
+          <div className="flex gap-2">
+            <button className={btnPrimary} disabled={busy}>{busy ? 'Sending…' : 'Send invoice'}</button>
+            <button type="button" className={btnSecondary} onClick={() => setOpen(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
+      {msg && <div aria-live="polite"><Notice tone={msg.tone}>{msg.text}</Notice></div>}
+    </div>
   );
 };
 

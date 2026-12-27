@@ -44,7 +44,7 @@ const trackApplication = (jobId: string, jobTitle: string, companyName: string, 
 
 const updateApplicationStatus = (id: string, status: ApplicationStatus): void => {
   const currentApps = getApplications();
-  const appIndex = currentApps.findIndex(app => app.id === id);
+  const appIndex = currentApps.findIndex(app => app.jobId === id || app.id === id);
   if (appIndex !== -1) {
     currentApps[appIndex].status = status;
     saveApplications(currentApps);
@@ -53,7 +53,7 @@ const updateApplicationStatus = (id: string, status: ApplicationStatus): void =>
 
 const updateApplicationNotes = (id: string, notes: string): void => {
   const currentApps = getApplications();
-  const appIndex = currentApps.findIndex(app => app.id === id);
+  const appIndex = currentApps.findIndex(app => app.jobId === id || app.id === id);
   if (appIndex !== -1) {
     currentApps[appIndex].notes = notes;
     saveApplications(currentApps);
@@ -62,7 +62,7 @@ const updateApplicationNotes = (id: string, notes: string): void => {
 
 const updateApplicationReminders = (id: string, reminders: ApplicationReminder[]): void => {
   const currentApps = getApplications();
-  const appIndex = currentApps.findIndex(app => app.id === id);
+  const appIndex = currentApps.findIndex(app => app.jobId === id || app.id === id);
   if (appIndex !== -1) {
     currentApps[appIndex].reminders = reminders;
     saveApplications(currentApps);
@@ -71,11 +71,11 @@ const updateApplicationReminders = (id: string, reminders: ApplicationReminder[]
 
 const untrackApplication = (id: string): void => {
   const currentApps = getApplications();
-  saveApplications(currentApps.filter(app => app.id !== id));
+  saveApplications(currentApps.filter(app => app.jobId !== id && app.id !== id));
 };
 
 const getTrackedApplication = (id: string): TrackedApplication | undefined => {
-  return getApplications().find(app => app.id === id);
+  return getApplications().find(app => app.jobId === id || app.id === id);
 };
 
 export const applicationTrackerService = {

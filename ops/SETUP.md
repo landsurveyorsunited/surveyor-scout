@@ -24,8 +24,9 @@ Deploy `maintenance-worker.js` separately to a Cloudflare account using the acco
    - `wrangler deploy`
 3. Review the scheduler's execution logs. A successful call returns JSON with `success: true`.
 
-Alternatively call `POST https://YOUR_SITE/api/maintenance/run` with
-`Authorization: Bearer YOUR_SECRET` and JSON `{}` from your scheduler.
+Alternatively call `POST https://YOUR_SITE/api/maintenance/run` with the header
+`x-scheduler-key: YOUR_SECRET` and JSON `{}` from your scheduler. (Websim rejects custom
+`Authorization` headers on `/api` before the backend sees them, so don't use that header.)
 Never put this key in source code, URLs or browser-side scripts.
 Each pass processes a bounded amount of work; repeating passes drains the backlog.
 The admin's “Run maintenance now” button uses the same runner.
@@ -45,27 +46,41 @@ for the Pro head start, weekly owner summaries, plan renewal checks); the schedu
 4. Admin → API keys → Text messages: Twilio Account SID, auth token, and a sending number or Messaging Service SID.
    Only Pro firms can turn on texts, and each member confirms their number with a code.
 
-## Backend module support
+## Server space
 
-The preview rejects imports of project files from `server.js` with “No such module”.
-The backend therefore remains self-contained, grouped by domain.
-Frontend team, trust, analytics and pipeline controls are separate modules.
-Once the runtime supports backend imports, the domain sections can be extracted.
+`server.js` must stay under 1,000,000 bytes and can't import other files. To stay under it:
+- Repeated guards and SQL live once at the top (`NA()`, `NS()`, `NF()`, `OB`, `KVU`, `KVSQL`); use them.
+- Long fixed AI instructions live in `data/server-text.json`, stored in the database (`kv_cache` key
+  `server_text`). After editing that file, open Admin → Marvin → **Update AI instructions from project file**.
+  A fresh database (a remix) has none until someone does this; Marvin then answers without them.
+- Pages for search engines are rendered on Vercel (`ops/lp-site.mjs`) from small JSON endpoints.
+- Check `db --stats` before adding indexes or caches; measure first.
+
+## Client invoices and card payments (Stripe Connect)
+
+Firms invoice a client from an accepted quote (Leads → Send invoice), optionally with a deposit.
+Clients pay by card into the **firm's own Stripe account** (Standard account, direct charge): the firm is
+the merchant and pays Stripe's fees. Surveyor Scout can keep a platform fee of 0–10% (Admin → API keys).
+1. In the Stripe dashboard, turn on **Connect** for the platform account (Settings → Connect), and set
+   the platform's branding there. Until then, "Connect Stripe" in a firm's Payments tab shows Stripe's error.
+2. Each firm owner opens Org hub → Payments → **Connect Stripe** and finishes Stripe's onboarding.
+3. No extra webhook is needed: a payment is confirmed when the client returns from checkout, and again
+   whenever the firm opens its invoices. Firms can also mark an invoice paid (check, cash, bank transfer).
+
+## Calendar feeds
+
+Anyone signed in can subscribe their phone or Google Calendar to a private feed (Org hub → Payments → Calendar,
+or My jobs → Interview calendar): follow-ups, interviews and invoice due dates. "Reset link" turns an old link off.
 
 ## Public firm profiles for search
 
-Websim sends `noindex` on every page it serves, including `/api` routes, so firm pages there can't
-be indexed. The backend renders each firm as a standalone page at `/api/public/surveyor/<slug>`;
-`profiles-worker.js` serves those pages on a domain you control without the `noindex` header.
+Firm profiles are crawlable pages on the Vercel site: `www.surveyorscout.com/surveyor/<slug>`, with a
+by-state list at `/surveyors`, both included in `/sitemap.xml`. `ops/lp-site.mjs` renders them from
+the backend's JSON (`/api/public/surveyor/<slug>`, `/api/public/surveyors`); old slugs 301 to the current one.
 
-1. In the `ops` directory: `wrangler deploy -c profiles-wrangler.toml`, then attach your domain
-   (for example `surveyors.example.com`) to the Worker in Cloudflare.
-2. Check `https://surveyors.example.com/surveyor/herndon-hicks-and-associates-inc` returns 200,
-   and that an unknown slug returns 404.
-3. Save `https://surveyors.example.com` under Admin → API keys → Public profile domain.
-   Canonicals, share links, directory links and `/sitemap.xml` switch to that domain.
-4. In Google Search Console, add the domain, submit `https://surveyors.example.com/sitemap.xml`,
-   and use URL Inspection on a few profiles.
+1. Push to GitHub so Vercel deploys, then check `https://www.surveyorscout.com/surveyors` and one profile.
+2. Save `https://www.surveyorscout.com` under Admin → API keys → Public profile domain, so firm links,
+   share links and canonicals in the app point at those pages.
 
 Only complete profiles are indexable and listed in the sitemap: a confirmed office city and state,
 confirmed services, and a phone number, website or claimed owner. Admin → API keys shows how many

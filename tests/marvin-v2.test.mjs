@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import fs from 'node:fs';
 import server,{schema,marvinSearches,marvinState} from '../server.js';
+import {seedServerText} from './server-text.mjs';
 
 const PAGE='<html><head><title>Monument Records Guide</title></head><body><nav>menu</nav><h1>Monument records</h1><p>A corner record must be filed within 90 days after a monument is set or found during a boundary survey in Example County.</p><p>Include the monument description, ties to bearing trees and the surveyor license number.</p></body></html>';
 const realFetch=globalThis.fetch;
@@ -16,7 +17,7 @@ globalThis.fetch=async(url)=>{
 test.after(()=>{globalThis.fetch=realFetch;});
 
 function harness(){
-  const db=new DatabaseSync(':memory:');db.exec(schema);
+  const db=new DatabaseSync(':memory:');db.exec(schema);seedServerText(db);
   const query=(sql,args=[])=>({bind:(...a)=>query(sql,a),async all(){return {results:db.prepare(sql).all(...args)};},
     async first(){return db.prepare(sql).get(...args)||null;},async run(){return {meta:{changes:db.prepare(sql).run(...args).changes}};}});
   const calls=[];

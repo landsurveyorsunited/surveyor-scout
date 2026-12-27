@@ -35,6 +35,10 @@ globalThis.fetch=async(url,init={})=>{
     const m=u.pathname.match(/^\/v1\/checkout\/sessions\/(.+)$/);
     if(m)return sessions[m[1]]?json(sessions[m[1]]):json({error:{message:'No such session'}},404);
     if(u.pathname==='/v1/billing_portal/sessions')return json({url:'https://billing.stripe.test/p'});
+    // The webhook re-reads a subscription from Stripe rather than trusting the event body.
+    const sm=u.pathname.match(/^\/v1\/subscriptions\/(.+)$/);
+    const sub=sm&&Object.values(sessions).map(x=>x.subscription).find(x=>x.id===decodeURIComponent(sm[1]));
+    if(sub)return json({...sub,...(globalThis.__stripeSubs?.[sub.id]||{})});
     return json({error:{message:'unexpected'}},400);
   }
   if(u.host==='api.twilio.com'){calls.push({svc:'twilio',form:new URLSearchParams(init.body)});return json({sid:'SM1'},201);}
@@ -53,7 +57,8 @@ function harness(){
   async function request(path,method='GET',body,user){
     const headers={'Content-Type':'application/json'};
     if(user){headers['x-websim-user-id']=user;headers['x-websim-username']=user;}
-    if(user==='admin')headers['x-websim-user-role']='admin';
+    if(user==='admin')headers['x-websim-user-role']='owner';
+    if(user==='collab'){headers['x-websim-user-role']='admin';}
     const r=await server.fetch(new Request('https://example.test'+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)})}),env);
     const text=await r.text();let data;try{data=JSON.parse(text);}catch{data=text;}
     return {status:r.status,body:data};
@@ -89,6 +94,7 @@ test('plans: Stripe checkout turns on Pro and Featured; the webhook and billing 
   assert.equal(st.status,200,JSON.stringify(st.body));assert.equal(st.body.checkoutAvailable,false);assert.equal(st.body.pro,null);
   assert.equal((await request(`/api/org/${R}/checkout`,'POST',{plan:'pro'},RO)).status,503);
   assert.equal((await request('/api/admin/keys','PUT',{stripeKey:'pk_test_nope'},'admin')).status,400);
+  assert.equal((await request('/api/admin/keys','PUT',{stripeKey:'sk_test_abcdefghij123'},'collab')).status,403,'collaborators cannot change keys');
   assert.equal((await request('/api/admin/keys','PUT',{stripeKey:'sk_test_abcdefghij123',stripeWebhookSecret:'whsec_testsecret12345',proPrice:39,featuredPrice:120},'admin')).status,200);
   st=await request(`/api/org/${R}/plan`,'GET',undefined,RO);
   assert.equal(st.body.checkoutAvailable,true);assert.equal(st.body.prices.pro,39);
@@ -115,6 +121,7 @@ test('plans: Stripe checkout turns on Pro and Featured; the webhook and billing 
   const bp=await request(`/api/org/${R}/billing`,'POST',{},RO);
   assert.equal(bp.status,200);assert.match(bp.body.url,/billing\.stripe\.test/);
   // Webhook: a bad signature is refused; a signed cancellation ends Pro.
+  globalThis.__stripeSubs={[`sub_pro_${R}`]:{status:'canceled'}};
   const evt=JSON.stringify({type:'customer.subscription.deleted',data:{object:{id:`sub_pro_${R}`,status:'canceled',customer:'cus_1',current_period_end:future,metadata:{companyId:R,plan:'pro'}}}});
   const ts=Math.floor(Date.now()/1000);
   const good=`t=${ts},v1=${createHmac('sha256','whsec_testsecret12345').update(`${ts}.${evt}`).digest('hex')}`;

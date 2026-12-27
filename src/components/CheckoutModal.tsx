@@ -11,7 +11,6 @@ import {
   ClockIcon,
   GlobeIcon,
   ImageIcon,
-  CheckCircle2Icon,
   InfoIcon,
   ArrowRightIcon,
   ExternalLinkIcon,
@@ -67,8 +66,7 @@ interface CheckoutFormData {
   companyCity?: string;
   companyState?: string;
 
-  // Claim Details
-  claimReason?: string;
+  // Contact details
   contactName?: string;
   contactPhone?: string;
   verificationMethod?: 'email' | 'phone' | 'document';
@@ -251,7 +249,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   };
 
 
-  if (!type) return null;
+  // Only listing a firm and listing a job open this modal; claims go through the firm's claim flow.
+  if (type !== 'list' && type !== 'job') return null;
 
   const resolvedCompanyName = isAgency
     ? (client.confidential ? 'Confidential client' : client.name.trim() || 'Your client')
@@ -259,7 +258,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   const titles = {
     list: 'List Your Surveying Firm',
-    claim: `Claim ${resolvedCompanyName}`,
     job: 'List a Job',
   };
 
@@ -559,47 +557,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           </div>
         );
 
-      case 'claim':
-        return (
-          <div className="space-y-5">
-            <div className="p-5 bg-brand-accent/5 border border-brand-accent/25 rounded-2xl">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="p-2 bg-brand-accent/20 rounded-lg">
-                  <CheckCircle2Icon className="w-5 h-5 text-brand-accent" />
-                </div>
-                <h3 className="text-lg font-bold text-white">Confirm Ownership: {resolvedCompanyName}</h3>
-              </div>
-              <p className="text-sm text-gray-300 leading-relaxed mb-4">
-                Claiming unlocks your Employer Hub so you can edit your directory profile, respond to client leads, post surveying jobs, and track applicants.
-              </p>
-              <div className="grid grid-cols-2 gap-2 mb-5">
-                {['Eligible for Verified Badge', 'Client Leads Inbox', 'Post & Manage Jobs', 'Applicant Tracking'].map((feature) => (
-                  <div key={feature} className="flex items-center gap-2 text-xs text-gray-200">
-                    <CheckCircle2Icon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>{feature}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="space-y-4 pt-4 border-t border-white/10">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-gray-300 uppercase tracking-wider ml-1">Primary Contact Name *</label>
-                    <input name="contactName" value={formData.contactName || ''} onChange={handleInputChange} placeholder="Your Full Name" required className="w-full min-h-[44px] bg-gray-900/70 p-3 rounded-xl border-white/15 border text-sm text-white focus:border-brand-accent focus:outline-none" />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-gray-300 uppercase tracking-wider ml-1">Direct Phone *</label>
-                    <input name="contactPhone" type="tel" inputMode="tel" autoComplete="tel" value={formData.contactPhone || ''} onChange={handleInputChange} placeholder="(555) 000-0000" required className="w-full min-h-[44px] bg-gray-900/70 p-3 rounded-xl border-white/15 border text-sm text-white focus:border-brand-accent focus:outline-none" />
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-gray-300 uppercase tracking-wider ml-1">Role at Firm (Optional)</label>
-                  <input name="claimReason" value={formData.claimReason || ''} onChange={handleInputChange} placeholder="e.g. Principal PLS / Owner / Operations Manager" className="w-full min-h-[44px] bg-gray-900/70 p-3 rounded-xl border-white/15 border text-sm text-white focus:border-brand-accent focus:outline-none" />
-                </div>
-              </div>
-            </div>
-          </div>
-        );
       default:
         return null;
     }

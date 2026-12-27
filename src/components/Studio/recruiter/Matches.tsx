@@ -69,11 +69,13 @@ const MatchCard: React.FC<{ m: Match; orgId: string; jobId: string; live: boolea
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState('');
   const [done, setDone] = useState('');
+  // Pipeline refusals (e.g. 403/409 from the server) show on the card the recruiter acted on.
+  const [actErr, setActErr] = useState('');
   const p = m.pipeline;
   const act = async (action: string, extra: Record<string, any> = {}) => {
-    setBusy(true); onError('');
+    setBusy(true); onError(''); setActErr('');
     try { const r = await recruiterApi.act(orgId, { jobId, userId: m.userId, action, ...extra }); onChange({ ...r.pipeline, shortlisted: !!r.pipeline.shortlisted, hidden: !!r.pipeline.hidden, invitedAt: r.pipeline.invited_at }); return true; }
-    catch (e: any) { onError(e.message); return false; } finally { setBusy(false); }
+    catch (e: any) { setActErr(e?.message || 'Could not update the pipeline'); return false; } finally { setBusy(false); }
   };
   const send = async () => {
     if (mode === 'invite') { if (await act('invite', { message: text })) { setMode(''); setDone('Invitation sent.'); } return; }
@@ -100,6 +102,7 @@ const MatchCard: React.FC<{ m: Match; orgId: string; jobId: string; live: boolea
       {summary && <p className="mt-2 text-xs text-gray-200 bg-white/5 rounded-lg p-2">{summary}</p>}
       {p && (p.invitedAt || p.stage !== 'matched') && <p className="mt-2 text-xs text-gray-300">{STAGE_LABEL[p.stage] || p.stage}{p.response === 'interested' ? ' · said Interested' : p.response === 'declined' ? ' · passed' : p.invitedAt ? ' · waiting for a reply' : ''}</p>}
       {done && <p className="mt-2 text-xs text-emerald-300" role="status">{done}</p>}
+      {actErr && <div className="mt-2"><Notice tone="error">{actErr}</Notice></div>}
       {mode ? (
         <div className="mt-2 space-y-2">
           <textarea className={`${inputCls} h-auto`} rows={3} maxLength={600} value={text} onChange={(e) => setText(e.target.value)}

@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { takeHandoff } from '../marvin/handoff.ts';
 import { JobWithCompanyInfo, User } from '../../types.ts';
 import { useResume } from '../../hooks/useResume.ts';
@@ -68,9 +68,10 @@ const ResumeEditor: React.FC<Props & { user: User }> = ({ user, onUserUpdate, jo
   const set = <K extends keyof ResumeData>(k: K, v: ResumeData[K]) => setResume((r) => ({ ...r, [k]: v }));
   // "Add to résumé" in Marvin: his summary replaces this one, once.
   const [marvinNote, setMarvinNote] = useState(false);
+  const prevSummary = useRef<string | null>(null);
   useEffect(() => {
     const h = takeHandoff('resume_summary');
-    if (h?.text) { setResume((r) => ({ ...r, summary: h.text.slice(0, 4000) })); setMarvinNote(true); }
+    if (h?.text) { setResume((r) => { if (prevSummary.current === null) prevSummary.current = r.summary || ''; return { ...r, summary: h.text.slice(0, 4000) }; }); setMarvinNote(true); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const setJob = (id: string, patch: Partial<ResumeJob>) => setResume((r) => ({ ...r, experience: r.experience.map((j) => (j.id === id ? { ...j, ...patch } : j)) }));
@@ -120,7 +121,9 @@ const ResumeEditor: React.FC<Props & { user: User }> = ({ user, onUserUpdate, jo
       )}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         <div className={`space-y-4 ${showPreview ? 'hidden lg:block' : ''}`}>
-          {marvinNote && <p role="status" className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">Summary added from Marvin. Check it before you use it.</p>}
+          {marvinNote && <p role="status" className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">Summary added from Marvin. Check it before you use it.
+            {prevSummary.current !== null && <button type="button" className="ml-2 font-bold underline hover:text-white"
+              onClick={() => { const old = prevSummary.current || ''; setResume((r) => ({ ...r, summary: old })); prevSummary.current = null; setMarvinNote(false); }}>Undo</button>}</p>}
           <AcademySuggestions search={search} resume={resume} onApply={(patch) => setResume((r) => ({ ...r, ...resumeSuggestions(r, patch) }))} />
           {importing && <ImportPanel resume={resume} onApply={(r) => setResume(r)} onClose={() => setImporting(false)} />}
 

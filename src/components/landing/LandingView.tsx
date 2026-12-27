@@ -149,7 +149,9 @@ export const LandingView: React.FC<LandingViewProps> = (props) => {
   const visible = blocks.filter(b => edit || !b.hidden);
   const ed = (b: Block) => (...path: (string | number)[]) => (editor ? (v: string) => editor.set(b.id, path, v) : undefined);
   const toAddress = () => { window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => document.getElementById('lp-addr')?.focus(), 400); };
-  const primary = () => (P.audience === 'owner' ? (layout === 'quote-funnel' ? toAddress() : scrollToId('lp-lead')) : blocks.some(b => b.type === 'onboard' && !b.hidden) ? scrollToId('lp-onboard') : onGo(dest.path));
+  // The lead block can be hidden or absent; then send the visitor to the directory instead of a dead button.
+  const toLead = () => (document.getElementById('lp-lead') ? scrollToId('lp-lead') : !edit && onContinue(q, 'directory'));
+  const primary = () => (P.audience === 'owner' ? (layout === 'quote-funnel' ? toAddress() : toLead()) : blocks.some(b => b.type === 'onboard' && !b.hidden) ? scrollToId('lp-onboard') : onGo(dest.path));
   const firstOf = (t: BlockType) => blocks.find(b => b.type === t && !b.hidden);
 
   const statsFor = () => sharedStats(purpose, facts);
@@ -181,7 +183,7 @@ export const LandingView: React.FC<LandingViewProps> = (props) => {
                 {edit ? <span className={`h-12 px-6 rounded-xl font-bold inline-flex items-center ${s.button}`}><E v={b.d.cta} ph="Find surveyors" on={e('cta')} /></span>
                   : <button type="submit" className={`h-12 px-6 rounded-xl font-bold inline-flex items-center justify-center gap-2 ${s.button}`}><Search className="w-4 h-4" />{b.d.cta || 'Find surveyors'}</button>}
               </form>
-              <button type="button" onClick={() => scrollToId('lp-lead')} className={`mt-3 text-sm underline ${s.muted}`}>Or send your project to local firms</button>
+              <button type="button" onClick={toLead} className={`mt-3 text-sm underline ${s.muted}`}>Or send your project to local firms</button>
             </div>
           </div>
         </section>

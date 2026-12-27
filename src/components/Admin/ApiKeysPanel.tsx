@@ -7,7 +7,7 @@ import { PublicProfilesSection } from './PublicProfilesSection.tsx';
 
 interface Keys {
   resendKeySet:boolean;emailFrom:string;schedulerKeySet:boolean;profileBase:string;
-  stripeKeySet: boolean; stripeKeyHint: string; stripeWebhookSet: boolean; proPrice: number; featuredPrice: number;
+  stripeKeySet: boolean; stripeKeyHint: string; stripeWebhookSet: boolean; proPrice: number; featuredPrice: number; platformFeePct: number;
   twilioSid: string; twilioTokenSet: boolean; twilioFrom: string;
   mapsKey: string; aiProvider: string; aiModel: string; aiKeySet: boolean; aiKeyHint: string;
   cornerButtonMode: CornerButtonMode; passportUrl: string;
@@ -177,6 +177,7 @@ const PaymentsSection: React.FC<{ keys: Keys; busy: boolean; save: SaveFn }> = (
   const [hook, setHook] = useState('');
   const [pro, setPro] = useState(String(keys.proPrice));
   const [featured, setFeatured] = useState(String(keys.featuredPrice));
+  const [fee, setFee] = useState(String(keys.platformFeePct ?? 0));
   const [plans, setPlans] = useState<{ companyId: string; name: string; plan: string; status: string; active: boolean; renewsAt: string | null }[] | null>(null);
   useEffect(() => { if (keys.stripeKeySet) api<{ plans: any[] }>('/api/admin/plans').then((r) => setPlans(r.plans)).catch(() => setPlans([])); }, [keys.stripeKeySet]);
   const hookUrl = `${location.origin}/api/stripe/webhook`;
@@ -190,9 +191,10 @@ const PaymentsSection: React.FC<{ keys: Keys; busy: boolean; save: SaveFn }> = (
       <div className="grid grid-cols-2 gap-2">
         <label className="text-xs text-gray-400">Pro, $ a month<input className={input} inputMode="decimal" value={pro} onChange={(e) => setPro(e.target.value)} /></label>
         <label className="text-xs text-gray-400">Featured, $ a month<input className={input} inputMode="decimal" value={featured} onChange={(e) => setFeatured(e.target.value)} /></label>
+        <label className="text-xs text-gray-400 col-span-2">Platform fee on client card payments (%)<input className={input} type="number" min={0} max={10} step="0.1" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} /></label>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button className={`${btn} bg-brand-accent text-black`} disabled={busy} onClick={() => save({ proPrice: Number(pro), featuredPrice: Number(featured), ...(secret ? { stripeKey: secret } : {}), ...(hook ? { stripeWebhookSecret: hook } : {}) }, 'Payment settings saved.').then(() => { setSecret(''); setHook(''); })}>Save payment settings</button>
+        <button className={`${btn} bg-brand-accent text-black`} disabled={busy} onClick={() => save({ proPrice: Number(pro), featuredPrice: Number(featured), platformFeePct: Number(fee) || 0, ...(secret ? { stripeKey: secret } : {}), ...(hook ? { stripeWebhookSecret: hook } : {}) }, 'Payment settings saved.').then(() => { setSecret(''); setHook(''); })}>Save payment settings</button>
         {keys.stripeKeySet && <button className={`${btn} bg-gray-800 text-white`} disabled={busy} onClick={() => save({ clearStripe: true }, 'Stripe removed. Plans show the waiting list again.')}>Remove Stripe</button>}
       </div>
       {plans && plans.length > 0 && (

@@ -28,39 +28,41 @@ function harness(){
   const old='2020-01-01T00:00:00.000Z';
   db.prepare('INSERT INTO companies(id,owner_id,data,created_at,updated_at) VALUES (?,?,?,?,?)').run('firm','owner',JSON.stringify({name:'Acme Surveying',slug:'acme',address:{city:'Denver',state:'CO'},website:'https://acme.test'}),old,old);
   db.prepare('INSERT INTO companies(id,data,created_at,updated_at) VALUES (?,?,?,?)').run('ridge',JSON.stringify({name:'Ridge Line Surveying',slug:'ridge',address:{city:'Austin',state:'TX'},website:'https://ridgeline.test'}),old,old);
-  for(const u of ['owner','a','b','c','d','rec','seeker','admin'])db.prepare("INSERT INTO profiles(user_id,username,data,created_at) VALUES (?,?,'{}',?)").run(u,u,old);
+  for(const u of ['owner','a','b','c','d','e','f','g','h','i','j','k','rec','seeker','admin'])db.prepare("INSERT INTO profiles(user_id,username,data,created_at) VALUES (?,?,'{}',?)").run(u,u,old);
   return {db,request};
 }
 
-test('owners get up to 3 staff seats, and only team members see posting rights',async()=>{
+test('owners get up to 10 staff seats, and only team members see posting rights',async()=>{
   const {request}=harness();
   let me=(await request('/api/me')).body.user;
   assert.deepEqual(me.postableCompanies.map(c=>[c.id,c.role,c.kind]),[['firm','owner','firm']]);
   assert.equal((await request('/api/me','GET',undefined,'seeker')).body.user.postableCompanies.length,0);
 
   const ids=[];
-  for(const [u,role] of [['a','manager'],['b','recruiter'],['c','recruiter']]){
+  const crew=[['a','manager'],['b','recruiter'],['c','recruiter'],...'efghijk'.split('').map(u=>[u,'recruiter'])];
+  for(const [u,role] of crew){
     const r=await request('/api/companies/firm/team','POST',{username:u,role});assert.equal(r.status,200);ids.push(r.body.id);
   }
   // Pending invites hold seats.
   let r=await request('/api/companies/firm/team','POST',{username:'d',role:'manager'});
-  assert.equal(r.status,409);assert.match(r.body.error,/up to 3 staff/);
-  assert.deepEqual((await request('/api/companies/firm/team')).body.seats,{members:0,invites:3,used:3,limit:3});
+  assert.equal(r.status,409);assert.match(r.body.error,/up to 10 staff/);
+  assert.deepEqual((await request('/api/companies/firm/team')).body.seats,{members:0,invites:10,used:10,limit:10});
   // Cancelling an invite frees its seat.
   assert.equal((await request(`/api/companies/firm/invites/${ids[2]}`,'DELETE')).status,200);
   assert.equal((await request(`/api/team/invites/${ids[2]}`,'POST',{accept:true},'c')).status,404);
   r=await request('/api/companies/firm/team','POST',{username:'d',role:'manager'});assert.equal(r.status,200);
-  for(const [id,u] of [[ids[0],'a'],[ids[1],'b'],[r.body.id,'d']])assert.equal((await request(`/api/team/invites/${id}`,'POST',{accept:true},u)).status,200);
+  const accepted=[[ids[0],'a'],[ids[1],'b'],[r.body.id,'d'],...ids.slice(3).map((id,i)=>[id,'efghijk'[i]])];
+  for(const [id,u] of accepted)assert.equal((await request(`/api/team/invites/${id}`,'POST',{accept:true},u)).status,200);
   assert.equal((await request('/api/companies/firm/team','POST',{username:'c',role:'manager'})).status,409);
 
   me=(await request('/api/me','GET',undefined,'b')).body.user;
   assert.deepEqual(me.postableCompanies.map(c=>[c.id,c.role]),[['firm','recruiter']]);
-  r=await request('/api/companies/firm/jobs','POST',{title:'Party Chief',description:'Lead a crew',location:'Denver, CO'},'b');
+  r=await request('/api/companies/firm/jobs','POST',{title:'Party Chief',description:'Lead a crew',location:'Denver, CO',salaryRange:'$30-$38/hr'},'b');
   assert.equal(r.status,200);
   assert.equal((await request('/api/companies/firm/jobs','POST',{title:'X',description:'Y',location:'Z'},'seeker')).status,403);
   // Removing a member frees a seat again.
   assert.equal((await request('/api/companies/firm/team/a','DELETE')).status,200);
-  assert.equal((await request('/api/companies/firm/team')).body.seats.used,2);
+  assert.equal((await request('/api/companies/firm/team')).body.seats.used,9);
 });
 
 test('approved recruiters list jobs for named clients (added to the directory) or confidential ones',async()=>{
