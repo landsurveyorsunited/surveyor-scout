@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { lnd, LpPage, Tool, Handoff } from '../services/toolsService.ts';
 import { view } from '../services/lpBlocks.ts';
 import { LandingView } from '../components/landing/LandingView.tsx';
+import { NAV_PAD } from '../components/landing/ToolFrame.tsx';
 import { useLandingHead } from '../components/landing/useLandingHead.ts';
 
 // Admins get the editing bar; visitors never download it.
@@ -39,18 +40,24 @@ export const LandingPage: React.FC<Props> = ({ slug, signedIn, isAdmin, onSignIn
   const v = data && !isAdmin ? view(data.item) : null;
   useLandingHead(v && data ? { slug: data.item.slug, purpose: data.item.purpose, page: v.page, geoOpts: v.geoOpts, reviewer: v.reviewer, updatedAt: data.item.at } : null);
 
-  if (error) return <div className="p-10 text-center text-gray-400">{error}</div>;
-  if (!data) return <div className="p-10 text-center text-gray-500">Loading…</div>;
+  if (error) return <div className="w-full p-10 text-center text-gray-400">{error}</div>;
+  if (!data) return <div className="w-full p-10 text-center text-gray-500">Loading…</div>;
   const go = (path: string) => { navigate(path); window.scrollTo({ top: 0 }); };
+  // <main> clips overflow, so the page scrolls in its own box.
+  const scroll = `w-full h-full min-h-0 overflow-y-auto overscroll-contain ${NAV_PAD}`;
 
   if (isAdmin) return (
-    <Suspense fallback={<div className="p-10 text-center text-gray-500">Loading…</div>}>
-      <LandingAdmin item={data.item} tool={data.tool} signedIn={signedIn} onSignIn={onSignIn} onContinue={onContinue} onGo={go}
-        onItem={item => setData(d => (d ? { ...d, item } : d))} />
-    </Suspense>
+    <div className={scroll}>
+      <Suspense fallback={<div className="p-10 text-center text-gray-500">Loading…</div>}>
+        <LandingAdmin item={data.item} tool={data.tool} signedIn={signedIn} onSignIn={onSignIn} onContinue={onContinue} onGo={go}
+          onItem={item => setData(d => (d ? { ...d, item } : d))} />
+      </Suspense>
+    </div>
   );
   return (
-    <LandingView slug={data.item.slug} purpose={data.item.purpose} page={v!.page} template={v!.template} layout={v!.layout} reviewer={v!.reviewer} updatedAt={data.item.at}
-      tool={data.tool} signedIn={signedIn} onSignIn={onSignIn} onContinue={onContinue} onGo={go} />
+    <div className={scroll}>
+      <LandingView slug={data.item.slug} purpose={data.item.purpose} page={v!.page} template={v!.template} layout={v!.layout} reviewer={v!.reviewer} updatedAt={data.item.at}
+        tool={data.tool} signedIn={signedIn} onSignIn={onSignIn} onContinue={onContinue} onGo={go} />
+    </div>
   );
 };

@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { matching, explain, LABEL_TEXT, DIM_LABELS, SOURCE_LABELS, payLine, stateName, type Match } from '../../services/matching.ts';
+import { matching, explain, LABEL_TEXT, DIM_LABELS, SOURCE_LABELS, payLine, type Match } from '../../services/matching.ts';
 import { ROLE_FAMILY_LABELS, WORK_STYLE_LABELS } from '../../services/jobsV2.ts';
 import { Notice, StatusChip, LoadingBlock, btnPrimary, btnSecondary, inputCls, fmtDate } from '../Org/ui.tsx';
+import { StateSelect } from '../Landing/StateSelect.tsx';
 
 const DISCLOSURE = 'Surveyor Scout may earn a commission from this listing.';
 const VIEWS = [['new', 'New matches'], ['saved', 'Saved'], ['applied', 'Application activity'], ['dismissed', 'Dismissed']] as const;
@@ -52,7 +53,7 @@ export const JobMatches: React.FC<{ fallback: React.ReactNode }> = ({ fallback }
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2" aria-label="Filter matches">
           <select className={inputCls} aria-label="Role" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="">Any role</option>{Object.entries(ROLE_FAMILY_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-          <select className={inputCls} aria-label="Location" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })}><option value="">Any location</option>{states.map((s) => <option key={s} value={s}>{stateName(s)}</option>)}</select>
+          <StateSelect label="Location" value={f.state} onChange={(state) => setF({ ...f, state })} emptyLabel="Any location" only={states} territories />
           <select className={inputCls} aria-label="Source" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })}><option value="">Any source</option>{Object.entries(SOURCE_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           <select className={inputCls} aria-label="Date added" value={f.days} onChange={(e) => setF({ ...f, days: e.target.value })}><option value="">Any date</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
           <select className={inputCls} aria-label="Work style" value={f.ws} onChange={(e) => setF({ ...f, ws: e.target.value })}><option value="">Any work style</option>{Object.entries(WORK_STYLE_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>

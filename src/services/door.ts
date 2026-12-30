@@ -11,6 +11,11 @@ export function rememberRole(role: UserType) {
   try { localStorage.setItem(KEY, role); } catch { /* private mode */ }
 }
 
+/** True when the visitor's path picked a role (a first-screen door or a role page), not just the default. */
+export function hasSuggestedRole(): boolean {
+  try { return (ROLES as string[]).includes(localStorage.getItem(KEY) || ''); } catch { return false; }
+}
+
 export function suggestedRole(): UserType {
   let role: string | null = null;
   try { role = localStorage.getItem(KEY); } catch { /* private mode */ }

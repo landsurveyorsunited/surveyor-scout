@@ -31,12 +31,20 @@ const Segmented = <T extends string>({ value, options, onChange }: { value: T; o
   </div>
 );
 
-const BRIDGE = `// In the Websim project: send visitors on to Surveyor Scout.
-// Only does something when the project runs inside the app.
-function scoutHandoff(areaOrZip) {
-  if (window.parent !== window)
-    window.parent.postMessage({ source: 'scout-bridge', type: 'handoff', q: areaOrZip }, '*');
-}`;
+const BRIDGE = `// In the Websim project. Only does something when it runs inside the app.
+const inScout = window.parent !== window;
+const scout = (msg) => inScout && window.parent.postMessage({ source: 'scout-bridge', ...msg }, '*');
+
+// Send visitors on to Surveyor Scout (gateway tools).
+function scoutHandoff(areaOrZip) { scout({ type: 'handoff', q: areaOrZip }); }
+
+// Hide the app's loading spinner as soon as the tool can be used.
+scout({ type: 'ready' });
+
+// Optional, with "Size the frame to the project" on: report the page height.
+// Size the page by its content, not 100vh, or it can never shrink.
+new ResizeObserver(() => scout({ type: 'resize', height: document.documentElement.scrollHeight }))
+  .observe(document.documentElement);`;
 
 export const ToolsPanel: React.FC<{ confirmAction: (c: ConfirmConfig) => void }> = ({ confirmAction }) => {
   const { showToast } = useToast();
@@ -168,8 +176,8 @@ export const ToolsPanel: React.FC<{ confirmAction: (c: ConfirmConfig) => void }>
           )}
 
           <details className="rounded-lg border border-gray-800 p-4">
-            <summary className="cursor-pointer text-sm font-semibold text-gray-300">Let a project hand visitors to the app</summary>
-            <p className="mt-2 text-xs text-gray-400">For gateway tools: add this to the Websim project and call <code>scoutHandoff('80202')</code> when the visitor is done. The app opens the directory for that area.</p>
+            <summary className="cursor-pointer text-sm font-semibold text-gray-300">Let a project talk to the app</summary>
+            <p className="mt-2 text-xs text-gray-400">Add this to the Websim project. Gateway tools call <code>scoutHandoff('80202')</code> when the visitor is done, and the app opens the directory for that area. <code>ready</code> clears the loading spinner; <code>resize</code> only counts when the tool's frame sizing is set to follow the project.</p>
             <pre className="mt-3 p-3 rounded-lg bg-gray-950 border border-gray-800 text-xs text-gray-300 overflow-x-auto">{BRIDGE}</pre>
             <button type="button" onClick={() => navigator.clipboard.writeText(BRIDGE).then(() => showToast('Copied', 'success'))} className={`${btn} mt-2 bg-gray-800 text-gray-200`}>Copy</button>
           </details>
@@ -258,7 +266,18 @@ const ToolRow: React.FC<{ tool: Tool; leads: number; open: boolean; onToggle: ()
               {latest > Number(f.version) && <button type="button" onClick={() => setF({ ...f, version: latest })} className="mt-1 text-xs text-brand-accent hover:underline">Use v{latest}</button>}</label>
             <label><span className={label}>Role</span>
               <select className={input} value={f.role} onChange={set('role')}>{ROLES.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
-            <label><span className={label}>Frame height (px)</span><input className={input} type="number" min={400} max={2000} value={f.height} onChange={set('height')} /></label>
+            <label><span className={label}>Frame height (px)</span><input className={input} type="number" min={400} max={2000} value={f.height} onChange={set('height')} disabled={f.role === 'tool'} />
+              <span className="block mt-1 text-xs text-gray-500">{f.role === 'tool' ? 'Tool pages fill the screen.' : 'Never taller than the screen; 70% of it on phones.'}</span></label>
+            <label><span className={label}>On phones</span>
+              <select className={input} value={f.mobile || 'fullscreen'} onChange={set('mobile')} disabled={f.role === 'tool'}>
+                <option value="fullscreen">Card that opens it full screen (best for maps)</option>
+                <option value="inline">Embedded in the page</option>
+              </select></label>
+            <label><span className={label}>Frame sizing</span>
+              <select className={input} value={f.autoHeight ? 'auto' : 'fixed'} onChange={e => setF({ ...f, autoHeight: e.target.value === 'auto' })} disabled={f.role === 'tool'}>
+                <option value="fixed">Fixed height</option>
+                <option value="auto">Follow the project (needs the resize bridge)</option>
+              </select></label>
             {(tool.info?.htmlPages?.length || 0) > 1 && (
               <label><span className={label}>Start page</span>
                 <select className={input} value={f.page} onChange={set('page')}><option value="">{tool.info?.entry || 'index.html'} (default)</option>
@@ -274,6 +293,7 @@ const ToolRow: React.FC<{ tool: Tool; leads: number; open: boolean; onToggle: ()
                 <select className={input} value={f.handoff} onChange={set('handoff')}>{HANDOFFS.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select></label>
             </>}
           </div>
+          <DevicePreview tool={tool} />
           <div className="flex flex-wrap items-center gap-3 text-sm text-gray-300">
             <label className="inline-flex items-center gap-2"><input type="checkbox" checked={!!tool.autoUpdate} disabled={busy} onChange={e => setAuto(e.target.checked)} />
               Update automatically when the Websim project publishes a new version</label>
@@ -288,6 +308,36 @@ const ToolRow: React.FC<{ tool: Tool; leads: number; open: boolean; onToggle: ()
         </div>
       )}
     </li>
+  );
+};
+
+const DEVICES = [{ id: 'phone', label: 'Phone', w: 390, h: 844 }, { id: 'tablet', label: 'Tablet', w: 768, h: 1024 }, { id: 'desktop', label: 'Desktop', w: 1280, h: 800 }] as const;
+
+/** The live tool page at a real device size, scaled to fit, so you can check it scrolls and fits before visitors do. */
+const DevicePreview: React.FC<{ tool: Tool }> = ({ tool }) => {
+  const [device, setDevice] = useState<(typeof DEVICES)[number]['id'] | ''>('');
+  const [width, setWidth] = useState(0);
+  const box = useCallback((el: HTMLDivElement | null) => { if (el) setWidth(el.clientWidth); }, []);
+  const d = DEVICES.find(x => x.id === device);
+  const scale = d && width ? Math.min(1, width / d.w, 560 / d.h) : 1;
+  const url = `${window.location.origin}${window.location.pathname}#/tool/${tool.slug}`;
+  return (
+    <div ref={box}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-gray-400">Preview</span>
+        {DEVICES.map(x => (
+          <button key={x.id} type="button" onClick={() => setDevice(device === x.id ? '' : x.id)} aria-pressed={device === x.id}
+            className={`${btn} ${device === x.id ? 'bg-brand-accent text-black' : 'bg-gray-800 text-gray-200'}`}>{x.label}</button>
+        ))}
+        {d && <span className="text-xs text-gray-500">Saved settings · {d.w}×{d.h}</span>}
+      </div>
+      {d && (
+        <div className="mt-3 rounded-xl border border-gray-700 overflow-hidden bg-black" style={{ width: d.w * scale, height: d.h * scale }}>
+          <iframe key={device} title={`${tool.title} on a ${d.label.toLowerCase()}`} src={url} className="border-0 origin-top-left"
+            style={{ width: d.w, height: d.h, transform: `scale(${scale})` }} />
+        </div>
+      )}
+    </div>
   );
 };
 

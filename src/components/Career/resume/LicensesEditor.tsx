@@ -1,6 +1,6 @@
 import React from 'react';
 import { ResumeLicense, newId } from '../../../utils/resume.ts';
-import { US_STATES } from '../../../utils/usStates.ts';
+import { StateSelect } from '../../Landing/StateSelect.tsx';
 import { LICENSE_TYPES } from '../../../utils/surveyingTerms.ts';
 import { inputCls } from '../Page.tsx';
 import { PlusIcon, TrashIcon } from '../../icons.tsx';
@@ -22,10 +22,7 @@ export const LicensesEditor: React.FC<{ licenses: ResumeLicense[]; verified?: (l
         {licenses.map((l) => (
           <div key={l.id} className="grid grid-cols-2 sm:grid-cols-[6rem_6rem_1fr_9.5rem_auto] gap-2 items-center">
             <input className={inputCls} list="license-types" aria-label="License type" value={l.type} onChange={(e) => set(l.id, { type: e.target.value.slice(0, 20) })} />
-            <select className={inputCls} aria-label="State" value={l.state} onChange={(e) => set(l.id, { state: e.target.value })}>
-              <option value="">State</option>
-              {US_STATES.map((s) => <option key={s.abbr} value={s.abbr}>{s.abbr}</option>)}
-            </select>
+            <StateSelect value={l.state} onChange={(state) => set(l.id, { state })} emptyLabel={null} territories compact />
             <input className={inputCls} aria-label="License number" placeholder="Number" value={l.number} onChange={(e) => set(l.id, { number: e.target.value.slice(0, 40) })} />
             <input className={inputCls} type="date" aria-label="Expires" title="Expires" value={l.expiry} onChange={(e) => set(l.id, { expiry: e.target.value })} />
             <div className="flex items-center gap-2 justify-end">

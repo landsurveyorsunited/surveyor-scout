@@ -2,7 +2,32 @@ import React, { useRef } from 'react';
 import { StatusChip } from '../Org/ui.tsx';
 import { cardActions } from './ResponsiveTable.tsx';
 import { ActionBadge, btnSmall } from './dirUi.tsx';
-import { show, type BatchRow, type ChildRow } from '../../services/dirImport.ts';
+import { show, type AiCheck, type BatchRow, type ChildRow } from '../../services/dirImport.ts';
+
+export const AI_LABEL: Record<string, [string, 'good' | 'warn' | 'bad' | 'neutral']> = {
+  verified: ['AI: verified', 'good'], check: ['AI: check', 'warn'], mismatch: ['AI: mismatch', 'bad'], closed: ['AI: closed', 'bad'], unreachable: ['AI: site down', 'warn'],
+};
+const SIGNALS: [keyof NonNullable<AiCheck['signals']>, string][] = [['nameOnSite', 'name'], ['phoneOnSite', 'phone'], ['emailOnSite', 'email'], ['cityOnSite', 'city'], ['surveyingWords', 'surveying']];
+
+const AiBlock: React.FC<{ ai: AiCheck; busy: boolean; onVerify: () => void }> = ({ ai, busy, onVerify }) => {
+  const sig = ai.signals || {};
+  return (
+    <div className="space-y-1 rounded-lg border border-gray-800 bg-gray-950/40 p-2">
+      <p className="flex flex-wrap items-center gap-2">
+        <StatusChip tone={AI_LABEL[ai.verdict]?.[1] || 'neutral'}>{AI_LABEL[ai.verdict]?.[0] || ai.verdict}</StatusChip>
+        {ai.confidence > 0 && <span className="text-gray-400">{Math.round(ai.confidence * 100)}% sure</span>}
+        <button disabled={busy} onClick={onVerify} className={`${btnSmall} bg-gray-700 text-white ml-auto`}>Re-check</button>
+      </p>
+      {ai.summary && <p className="text-gray-200">{ai.summary}</p>}
+      {sig.siteReached && (
+        <p className="text-gray-400">On site: {SIGNALS.filter(([k]) => sig[k] != null).map(([k, l]) => <span key={k} className={`mr-2 ${sig[k] ? 'text-emerald-300' : 'text-red-300'}`}>{sig[k] ? '✓' : '✗'} {l}</span>)}
+          {sig.redirectedTo && <span className="text-amber-200">→ redirects to {sig.redirectedTo}</span>}</p>
+      )}
+      {ai.issues.length > 0 && <ul className="space-y-0.5 text-amber-200">{ai.issues.map((x, i) => <li key={i}>• {x}</li>)}</ul>}
+      {ai.checkedUrl && <a href={ai.checkedUrl} target="_blank" rel="noopener noreferrer" className="text-blue-300 underline break-all">{ai.checkedUrl}</a>}
+    </div>
+  );
+};
 
 const OUTCOME_TONE: Record<string, 'good' | 'warn' | 'bad' | 'neutral'> = { set: 'good', insert: 'good', update: 'warn', same: 'neutral', blocked: 'bad' };
 
@@ -13,7 +38,7 @@ const childCounts = (rows?: ChildRow[]) => {
 };
 
 /** One firm in a batch: action, problems, field diff, child row counts, placements, and match review. */
-export const DirBatchRow: React.FC<{ row: BatchRow; canMatch: boolean; busy: boolean; onMatch: (companyId: string) => void }> = ({ row, canMatch, busy, onMatch }) => {
+export const DirBatchRow: React.FC<{ row: BatchRow; canMatch: boolean; busy: boolean; onMatch: (companyId: string) => void; onVerify: () => void }> = ({ row, canMatch, busy, onMatch, onVerify }) => {
   const p = row.plan;
   const errs = p?.errors || [], warns = p?.warnings || [];
   const needsReview = p?.action === 'review';
@@ -23,7 +48,8 @@ export const DirBatchRow: React.FC<{ row: BatchRow; canMatch: boolean; busy: boo
   // Stays open after a match is chosen, so the re-planned diff (blocked fields, suggestions) is visible.
   const reviewed = useRef(false);
   if (needsReview) reviewed.current = true;
-  const open = needsReview || reviewed.current || errs.length > 0 || row.report.length > 0;
+  const flagged = !!row.ai && row.ai.verdict !== 'verified';
+  const open = needsReview || reviewed.current || flagged || errs.length > 0 || row.report.length > 0;
 
   return (
     <li className="rounded-xl border border-gray-800 bg-gray-900/50">
@@ -34,6 +60,7 @@ export const DirBatchRow: React.FC<{ row: BatchRow; canMatch: boolean; busy: boo
           {row.status !== 'planned' && row.status !== 'staged' && <StatusChip>{row.status}</StatusChip>}
           {errs.length > 0 && <StatusChip tone="bad">{errs.length} error{errs.length > 1 ? 's' : ''}</StatusChip>}
           {warns.length > 0 && <StatusChip tone="warn">{warns.length} warning{warns.length > 1 ? 's' : ''}</StatusChip>}
+          {row.ai && <StatusChip tone={AI_LABEL[row.ai.verdict]?.[1] || 'neutral'}>{AI_LABEL[row.ai.verdict]?.[0] || row.ai.verdict}</StatusChip>}
         </summary>
         <div className="px-3 pb-3 space-y-3 text-xs text-gray-300">
           {p && (p.companyId || p.matchedBy || p.claimed) && (
@@ -43,6 +70,7 @@ export const DirBatchRow: React.FC<{ row: BatchRow; canMatch: boolean; busy: boo
               {p.claimed && <> · <span className="text-emerald-300">claimed</span></>}
             </p>
           )}
+          {row.ai ? <AiBlock ai={row.ai} busy={busy} onVerify={onVerify} /> : <button disabled={busy} onClick={onVerify} className={`${btnSmall} bg-gray-700 text-white`}>AI check this listing</button>}
           {errs.length > 0 && <ul className="space-y-0.5 text-red-300">{errs.map((e, i) => <li key={i}>• {e}</li>)}</ul>}
           {warns.length > 0 && <ul className="space-y-0.5 text-amber-200">{warns.map((w, i) => <li key={i}>• {w}</li>)}</ul>}
 

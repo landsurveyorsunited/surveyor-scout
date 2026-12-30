@@ -54,6 +54,7 @@ for the Pro head start, weekly owner summaries, plan renewal checks); the schedu
   `server_text`). After editing that file, open Admin → Marvin → **Update AI instructions from project file**.
   A fresh database (a remix) has none until someone does this; Marvin then answers without them.
 - Pages for search engines are rendered on Vercel (`ops/lp-site.mjs`) from small JSON endpoints.
+- No comments in `server.js`: explanations live in `ops/SERVER-NOTES.md`, keyed by the code line they describe.
 - Check `db --stats` before adding indexes or caches; measure first.
 
 ## Client invoices and card payments (Stripe Connect)

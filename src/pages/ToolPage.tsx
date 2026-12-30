@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { lnd, Tool, Handoff } from '../services/toolsService.ts';
-import { ToolFrame, BridgeMessage } from '../components/landing/ToolFrame.tsx';
+import { ToolFrame, BridgeMessage, NAV_PAD } from '../components/landing/ToolFrame.tsx';
 import { LeadForm } from '../components/landing/LeadForm.tsx';
 
 interface Props {
@@ -36,8 +36,8 @@ export const ToolPage: React.FC<Props> = ({ slug, signedIn, onSignIn, onContinue
     if (tool?.role === 'gateway' && m.type === 'handoff') onContinue(m.q || '', handoff);
   }, [tool?.role, handoff, onContinue]);
 
-  if (error) return <div className="p-10 text-center text-gray-400">{error}</div>;
-  if (!tool) return <div className="p-10 text-center text-gray-500">Loading…</div>;
+  if (error) return <div className="w-full p-10 text-center text-gray-400">{error}</div>;
+  if (!tool) return <div className="w-full p-10 text-center text-gray-500">Loading…</div>;
 
   const banner = preview && (
     <div className="bg-amber-500/15 border-b border-amber-500/30 text-amber-200 text-sm px-4 py-2 text-center">Preview: this tool is a {tool.status} and only admins can see it.</div>
@@ -45,16 +45,18 @@ export const ToolPage: React.FC<Props> = ({ slug, signedIn, onSignIn, onContinue
 
   if (tool.role === 'tool') {
     return (
-      <div className="flex flex-col h-full min-h-0">
+      // The tool owns the screen under the header and scrolls itself.
+      <div className={`flex flex-col w-full h-full min-h-0 ${NAV_PAD}`}>
         {banner}
-        <ToolFrame tool={tool} height={Math.max(tool.settings.height, 600)} onBridge={onBridge} />
+        <ToolFrame tool={tool} mode="fill" onBridge={onBridge} />
       </div>
     );
   }
 
   const ctaLabel = handoff === 'jobs' ? 'Browse surveying jobs' : handoff === 'find' ? 'Find my surveyor' : 'See surveyors near you';
   return (
-    <div className="bg-gray-950 text-white">
+    // <main> clips overflow, so this page is its own scroll container.
+    <div className={`w-full h-full min-h-0 overflow-y-auto overscroll-contain bg-gray-950 text-white ${NAV_PAD}`}>
       {banner}
       <section className="max-w-6xl mx-auto px-5 md:px-8 pt-10 pb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-3xl">

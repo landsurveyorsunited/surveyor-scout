@@ -97,6 +97,27 @@ test('a new Florida firm finds the path, saves a draft, resumes after sign-in an
   assert.equal((await request(`/api/org/${firmId}`,'GET',undefined,'flo')).body.access.role,'owner');
 });
 
+test('a new listing keeps the states it serves and its size; territories are valid',async()=>{
+  const {db,request}=harness();
+  const r=await request('/api/onboarding/listing','POST',{name:'Isla Surveying',address:{city:'San Juan',state:'PR'},contactName:'Ana',attest:true,
+    licenseNumber:'PS 1234',serviceStates:['VI','pr','ZZ','GU'],employeeCount:'25'},'flo');
+  assert.equal(r.status,200,JSON.stringify(r.body));
+  const id=r.body.company.id;
+  const data=JSON.parse(db.prepare('SELECT data FROM companies WHERE id=?').get(id).data);
+  // Only the states picked, in order; lower case is fine, unknown codes are dropped.
+  assert.deepEqual(data.serviceArea,['U.S. Virgin Islands','Puerto Rico','Guam']);
+  assert.equal(data.employeeCount,25);
+  const cov=db.prepare("SELECT state FROM org_coverage WHERE company_id=? AND kind='state' ORDER BY state").all(id).map(x=>x.state);
+  assert.deepEqual(cov,['GU','PR','VI']);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM org_service_areas WHERE company_id=?').get(id).n,3);
+  // Without the new fields a listing still works and declares no coverage yet (the owner does that after review).
+  const plain=await request('/api/onboarding/listing','POST',{name:'Plain Firm',address:{city:'Austin',state:'TX'},contactName:'Tex',attest:true,licenseNumber:'12345678'},'tex');
+  assert.equal(plain.status,200,JSON.stringify(plain.body));
+  const pd=JSON.parse(db.prepare('SELECT data FROM companies WHERE id=?').get(plain.body.company.id).data);
+  assert.deepEqual(pd.serviceArea,[]);assert.equal(pd.employeeCount,undefined);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM org_coverage WHERE company_id=?').get(plain.body.company.id).n,0);
+});
+
 test('a Texas firm claims once, prepares a job while pending, then adds two offices',async()=>{
   const {db,request}=harness();
   await request('/api/admin/org-migration','POST',{},'admin');

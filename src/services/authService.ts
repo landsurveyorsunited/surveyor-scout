@@ -32,7 +32,7 @@ export const authService = {
   },
 
   /** First-time setup for a signed-in websim account. */
-  completeProfile: async (data: { name: string; userType: UserType; email?: string }): Promise<User> => {
+  completeProfile: async (data: { name: string; userType: UserType; email?: string } & Partial<User>): Promise<User> => {
     const res = await api<{ user: User }>('/api/me', { method: 'PATCH', body: data });
     session.setUser(res.user);
     return res.user;

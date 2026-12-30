@@ -202,7 +202,8 @@ export const HalfGlobe: React.FC<Props> = ({ target, preview, pins = [], selecte
       if (map && band && idle && !map.isMoving()) {
         const c = map.getCenter();
         const lat = c.lat + (HOME.lat - c.lat) * Math.min(1, dt * 0.8);
-        map.jumpTo({ center: [c.lng + dt * SPIN_DEG_PER_S, lat], zoom: domeZoom(band.clientHeight, lat) });
+        // Earth turns west→east, so the surface drifts left→right: the camera moves west.
+        map.jumpTo({ center: [c.lng - dt * SPIN_DEG_PER_S, lat], zoom: domeZoom(band.clientHeight, lat) });
       }
       raf = requestAnimationFrame(tick);
     };

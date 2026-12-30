@@ -56,12 +56,19 @@ export const US_STATES: USStateOption[] = [
   { abbr: 'WY', name: 'Wyoming' },
 ];
 
+/** Territories with their own surveying boards. Kept out of US_STATES so filter lists stay states-only. */
+export const US_TERRITORIES: USStateOption[] = [
+  { abbr: 'GU', name: 'Guam' },
+  { abbr: 'PR', name: 'Puerto Rico' },
+  { abbr: 'VI', name: 'U.S. Virgin Islands' },
+];
+
 const ABBR_TO_NAME = new Map<string, string>(
-  US_STATES.map((s) => [s.abbr.toUpperCase(), s.name])
+  [...US_STATES, ...US_TERRITORIES].map((s) => [s.abbr.toUpperCase(), s.name])
 );
 
 const NAME_TO_ABBR = new Map<string, string>(
-  US_STATES.map((s) => [s.name.toLowerCase(), s.abbr])
+  [...US_STATES, ...US_TERRITORIES].map((s) => [s.name.toLowerCase(), s.abbr])
 );
 
 export function normalizeStateToAbbr(input: string): string {

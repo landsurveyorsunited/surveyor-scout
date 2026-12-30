@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { User } from '../../types.ts';
 import { useSyncedState } from '../../hooks/useSyncedState.ts';
-import { US_STATES } from '../../utils/usStates.ts';
+import { StateSelect } from '../Landing/StateSelect.tsx';
 import { newId } from '../../utils/resume.ts';
 import { useResume } from '../../hooks/useResume.ts';
 import { Page, Card, SignInGate, inputCls, btnPrimary } from './Page.tsx';
@@ -101,10 +101,7 @@ const PDHTracker: React.FC = () => {
           )}
           {addingLicense && (
             <form onSubmit={addLicense} className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3">
-              <select className={inputCls} value={lic.state} onChange={(e) => setLic({ ...lic, state: e.target.value })} required aria-label="State">
-                <option value="">State</option>
-                {US_STATES.map((s) => <option key={s.abbr} value={s.abbr}>{s.abbr}</option>)}
-              </select>
+              <StateSelect value={lic.state} onChange={(state) => setLic({ ...lic, state })} required emptyLabel={null} territories compact />
               <select className={inputCls} value={lic.type} onChange={(e) => setLic({ ...lic, type: e.target.value })} aria-label="License type">
                 {[...new Set(['PLS', 'RPLS', 'LSIT', 'PE', 'Other', lic.type])].map((t) => <option key={t}>{t}</option>)}
               </select>

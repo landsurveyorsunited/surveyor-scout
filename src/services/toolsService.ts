@@ -8,7 +8,13 @@ export type ToolRole = 'tool' | 'landing' | 'gateway';
 export type Status = 'draft' | 'published';
 export type Handoff = 'directory' | 'find' | 'jobs';
 
-export interface ToolSettings { headline: string; subhead: string; cta: string; projectType: string; handoff: Handoff; height: number; page: string }
+export interface ToolSettings {
+  headline: string; subhead: string; cta: string; projectType: string; handoff: Handoff; height: number; page: string;
+  /** Phones: 'fullscreen' (default) shows a card that opens the tool edge to edge; 'inline' embeds it, capped at 70% of the screen. */
+  mobile?: 'fullscreen' | 'inline';
+  /** Let the project size its frame with { type: 'resize', height } bridge messages. */
+  autoHeight?: boolean;
+}
 export interface ToolInfo { entry?: string; hasServer?: boolean; fileCount?: number; htmlPages?: string[]; owner?: string | null; latestVersion?: number; checkedAt?: string; unavailable?: boolean }
 export interface ToolData { title: string; description: string; role: ToolRole; projectId: string; version: number; settings: ToolSettings; sourceUrl: string; info: ToolInfo; autoUpdate?: boolean }
 export interface Tool extends ToolData { id: string; slug: string; status: Status; at?: string }

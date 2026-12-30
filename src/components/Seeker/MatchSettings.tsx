@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { STATES } from '../../services/orgService.ts';
+import { StateMultiSelect } from '../Landing/StateSelect.tsx';
 import { matching, TOOL_LABELS, SPEC_LABELS, EMPLOYMENT, AVAILABILITY_LABELS, FIELD_LABELS, stateName, credName } from '../../services/matching.ts';
 import { ROLE_FAMILY_LABELS, WORK_STYLE_LABELS, TRAVEL_LABELS } from '../../services/jobsV2.ts';
 import { Field, btnSecondary, btnDanger, inputCls } from '../Org/ui.tsx';
@@ -44,8 +44,10 @@ export const MatchSettings: React.FC<{ f: any; setF: (f: any) => void }> = ({ f,
     <>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="Availability"><select className={inputCls} value={f.availability} onChange={(e) => setF({ ...f, availability: e.target.value })}><option value="">Not set</option>{Object.entries(AVAILABILITY_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
-        <Field label="Other places you'd work (states)" hint="Hold Ctrl/⌘ to pick several">
-          <select multiple className={`${inputCls} h-24`} value={f.preferredStates} onChange={(e) => setF({ ...f, preferredStates: [...e.target.selectedOptions].map((o) => o.value) })}>{STATES.map((s) => <option key={s} value={s}>{stateName(s)}</option>)}</select></Field>
+        <div>
+          <p className="block text-xs font-semibold text-gray-300 mb-1">Other places you'd work (states)</p>
+          <StateMultiSelect value={f.preferredStates} onChange={(preferredStates) => setF({ ...f, preferredStates })} territories label="Other places you'd work" />
+        </div>
       </div>
       <label className="flex items-center gap-2 text-sm text-gray-200"><input type="checkbox" className="accent-[#ff9900] w-4 h-4" checked={f.relocate} onChange={(e) => setF({ ...f, relocate: e.target.checked })} />I'm willing to relocate</label>
       <div><p className="text-xs font-semibold text-gray-300 mb-2">Employment type</p><Chips label="Employment type" value={f.employment} labels={Object.fromEntries(EMPLOYMENT.map((e) => [e, e]))} onChange={(employment) => setF({ ...f, employment })} /></div>

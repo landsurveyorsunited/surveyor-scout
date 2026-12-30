@@ -570,6 +570,12 @@ export interface User {
   // Professional Details
   licenseNumber?: string;
   licenseState?: string;
+  /** Every state or territory the person is licensed or certified in (set at sign-up). */
+  licenseStates?: string[];
+  /** PLS, SIT, field, office or student (set at sign-up). */
+  credentialLevel?: string;
+  /** Their role at their firm, for owners and managers (set at sign-up). */
+  firmRole?: string;
   linkedinProfile?: string;
   website?: string;
   desiredRole?: string;

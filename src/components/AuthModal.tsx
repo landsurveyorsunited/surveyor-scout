@@ -5,7 +5,9 @@ import { UserType } from '../types.ts';
 import { session } from '../services/session.ts';
 import { useDialog } from '../hooks/useDialog.ts';
 import { Link } from 'react-router-dom';
-import { suggestedRole } from '../services/door.ts';
+import { suggestedRole, hasSuggestedRole } from '../services/door.ts';
+import { StateMultiSelect } from './Landing/StateSelect.tsx';
+import { FIRM_ROLES } from '../data/onboarding.ts';
 import { LsuSignIn } from './LsuSignIn.tsx';
 
 interface AuthModalProps {
@@ -33,7 +35,7 @@ const NEXT: Record<string, { label: string; hint: string; to: string }[]> = {
     { label: 'Your job search', hint: 'Applications and alerts', to: '/my-jobs' },
   ],
   'Company Owner / Manager': [
-    { label: 'Claim your firm', hint: 'It may already be listed', to: '/find?as=surveyor' },
+    { label: 'Claim or list your firm', hint: 'It may already be listed', to: '/list' },
     { label: 'Post a job', hint: 'Reach surveyors looking for work', to: '/post-job' },
     { label: 'Firm dashboard', hint: 'Leads, jobs and reviews', to: '/org' },
   ],
@@ -43,13 +45,25 @@ const NEXT: Record<string, { label: string; hint: string; to: string }[]> = {
   ],
 };
 
-const ROLES: { value: UserType; label: string; hint: string }[] = [
-  { value: 'Land Surveyor', label: 'Land surveyor', hint: 'Show your experience, apply to jobs' },
-  { value: 'Seeking Employment', label: 'Looking for work', hint: 'Get found by firms that are hiring' },
-  { value: 'Company Owner / Manager', label: 'I run a surveying firm', hint: 'Claim your listing, post jobs' },
-  { value: 'Recruiter', label: 'Recruiter', hint: 'Hire for surveying roles' },
+/** The four doors at sign-up. "Looking for work" is a checkbox under the surveying one, not a role of its own. */
+type Door = 'surveying' | 'owner' | 'recruiter' | 'client';
+const DOORS: { value: Door; label: string; hint: string }[] = [
   { value: 'client', label: 'I need a survey', hint: 'Find and review surveyors' },
+  { value: 'surveying', label: 'I work in surveying', hint: 'Licensed, in training, field or office' },
+  { value: 'owner', label: 'I run a surveying firm', hint: 'Claim your listing, post jobs' },
+  { value: 'recruiter', label: 'Recruiter', hint: 'Hire for surveying roles' },
 ];
+const doorFor = (t: UserType): Door => (t === 'Company Owner / Manager' ? 'owner' : t === 'Recruiter' ? 'recruiter' : t === 'client' ? 'client' : 'surveying');
+
+const LEVELS: { value: string; label: string; licensed?: string }[] = [
+  { value: 'PLS', label: 'Licensed surveyor (PLS / PS)', licensed: 'Licensed in' },
+  { value: 'SIT', label: 'Surveyor in training (SIT / LSIT)', licensed: 'Certified in' },
+  { value: 'field', label: 'Field crew or party chief' },
+  { value: 'office', label: 'CAD or office tech' },
+  { value: 'student', label: 'Student or new to surveying' },
+];
+
+const chip = (on: boolean) => `min-h-[36px] px-3 rounded-full border text-sm transition-colors focus-visible:ring-2 focus-visible:ring-brand-accent outline-none ${on ? 'border-brand-accent bg-brand-accent/10 text-white font-semibold' : 'border-gray-700 text-gray-300 hover:border-gray-500'}`;
 
 /**
  * Accounts are websim accounts. Signed-out visitors are told to sign in to
@@ -59,7 +73,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, reason, fromLsu }
   const dialogRef = useDialog(onClose);
   const { user, needsProfile, websimUsername, isLoading, completeProfile } = useAuth();
   const [name, setName] = useState('');
-  const [userType, setUserType] = useState<UserType>(suggestedRole);
+  const [firstDoor] = useState<Door>(() => doorFor(suggestedRole()));
+  const [door, setDoor] = useState<Door>(firstDoor);
+  // A path that picked the role (a first-screen door, a role page) shows just that one; the rest sit under "Something else?".
+  const [showAllDoors, setShowAllDoors] = useState(() => !hasSuggestedRole());
+  const [openToWork, setOpenToWork] = useState(() => suggestedRole() === 'Seeking Employment');
+  const [level, setLevel] = useState('');
+  const [licensedIn, setLicensedIn] = useState<string[]>([]);
+  const [firmRole, setFirmRole] = useState('');
+  const [where, setWhere] = useState('');
   // Set once this dialog finishes someone's sign-up, so it shows "what next" instead of closing.
   const [joinedAs, setJoinedAs] = useState<UserType | null>(null);
   const [error, setError] = useState('');
@@ -79,15 +101,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, reason, fromLsu }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
+    // People who only need a survey don't need a profile name; their websim name is used.
+    const shownName = (door === 'client' ? name.trim() || websimUsername || '' : name.trim());
+    if (!shownName) {
       setError('Please enter the name to show on your profile.');
       return;
     }
+    const userType: UserType = door === 'owner' ? 'Company Owner / Manager' : door === 'recruiter' ? 'Recruiter' : door === 'client' ? 'client'
+      : openToWork ? 'Seeking Employment' : 'Land Surveyor';
+    const extra: Record<string, unknown> = {};
+    if (door === 'surveying') {
+      if (level) extra.credentialLevel = level;
+      const lic = LEVELS.find((l) => l.value === level)?.licensed ? licensedIn : [];
+      if (lic.length) { extra.licenseStates = lic; extra.licenseState = lic[0]; }
+    }
+    if (door === 'owner' && firmRole) extra.firmRole = firmRole;
     setSaving(true);
     setError('');
     try {
       setJoinedAs(userType);
-      await completeProfile({ name: name.trim(), userType });
+      await completeProfile({ name: shownName, userType, ...extra });
     } catch (err: any) {
       setJoinedAs(null);
       setError(err.message || 'Could not save your profile.');
@@ -96,10 +129,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, reason, fromLsu }
     }
   };
 
+  // A homeowner who typed where the property is goes straight to the firms there.
+  const next = (joinedAs && NEXT[joinedAs] || NEXT.client).map((n) => (joinedAs === 'client' && n.to === '/find' && where.trim()
+    ? { ...n, label: `Surveyors near ${where.trim()}`, to: `/find?where=${encodeURIComponent(where.trim())}` } : n));
+  const visibleDoors = showAllDoors ? [...DOORS].sort((a, b) => (a.value === firstDoor ? -1 : b.value === firstDoor ? 1 : 0)) : DOORS.filter((d) => d.value === door);
+  const levelInfo = LEVELS.find((l) => l.value === level);
+
   return (
     <div ref={dialogRef} role="dialog" aria-modal="true" className="fixed inset-0 bg-black/80 backdrop-blur-sm flex justify-center items-end sm:items-center z-[100] sm:p-4" onClick={onClose}>
       <div
-        className="bg-brand-secondary border border-white/10 rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md p-6 relative"
+        className="bg-brand-secondary border border-white/10 rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md p-6 relative max-h-[92dvh] overflow-y-auto overscroll-contain"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -116,7 +155,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, reason, fromLsu }
               <p className="text-sm text-gray-300">Where would you like to start?</p>
             </div>
             <ul className="space-y-2">
-              {(NEXT[joinedAs] || NEXT.client).map((n, i) => (
+              {next.map((n, i) => (
                 <li key={n.to}>
                   <Link to={n.to} onClick={onClose}
                     className={`flex items-center justify-between gap-3 min-h-[44px] px-4 py-2.5 rounded-xl border focus-visible:ring-2 focus-visible:ring-brand-accent outline-none ${i === 0 ? 'bg-brand-accent text-black border-brand-accent hover:bg-orange-400' : 'border-gray-600 text-white hover:bg-white/5'}`}>
@@ -145,7 +184,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, reason, fromLsu }
               </div>
             </div>
 
-            <label className="block">
+            {door !== 'client' && <label className="block">
               <span className="text-xs font-semibold text-gray-300">Name on your profile</span>
               <input
                 value={name}
@@ -153,24 +192,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, reason, fromLsu }
                 maxLength={80}
                 className="mt-1 w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2.5 text-white focus:border-brand-accent focus:outline-none"
               />
-            </label>
+            </label>}
 
             <fieldset>
               <legend className="text-xs font-semibold text-gray-300 mb-2">How will you use Surveyor Scout?</legend>
               <div className="space-y-1.5">
-                {ROLES.map((r) => (
+                {visibleDoors.map((r) => (
                   <label
                     key={r.value}
                     className={`flex items-start gap-3 p-2.5 rounded-lg border cursor-pointer transition-colors ${
-                      userType === r.value ? 'border-brand-accent bg-brand-accent/10' : 'border-gray-700 hover:border-gray-500'
+                      door === r.value ? 'border-brand-accent bg-brand-accent/10' : 'border-gray-700 hover:border-gray-500'
                     }`}
                   >
                     <input
                       type="radio"
-                      name="userType"
+                      name="door"
                       value={r.value}
-                      checked={userType === r.value}
-                      onChange={() => setUserType(r.value)}
+                      checked={door === r.value}
+                      onChange={() => setDoor(r.value)}
                       className="mt-1 accent-[#ff9900]"
                     />
                     <span>
@@ -180,7 +219,52 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, reason, fromLsu }
                   </label>
                 ))}
               </div>
+              {!showAllDoors && (
+                <button type="button" onClick={() => setShowAllDoors(true)} className="mt-2 text-xs text-gray-300 underline hover:text-white">Something else?</button>
+              )}
             </fieldset>
+
+            {door === 'client' && (
+              <label className="block">
+                <span className="text-xs font-semibold text-gray-300">Where's the property? <span className="font-normal text-gray-400">(optional)</span></span>
+                <input value={where} onChange={(e) => setWhere(e.target.value)} maxLength={120} placeholder="ZIP code, or city and state" autoComplete="postal-code"
+                  className="mt-1 w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2.5 text-white focus:border-brand-accent focus:outline-none" />
+              </label>
+            )}
+
+            {door === 'surveying' && (
+              <div className="space-y-3">
+                <fieldset>
+                  <legend className="text-xs font-semibold text-gray-300 mb-2">Where are you in your career?</legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {LEVELS.map((l) => (
+                      <button key={l.value} type="button" aria-pressed={level === l.value} onClick={() => setLevel(level === l.value ? '' : l.value)} className={chip(level === l.value)}>{l.label}</button>
+                    ))}
+                  </div>
+                </fieldset>
+                {levelInfo?.licensed && (
+                  <div>
+                    <p className="text-xs font-semibold text-gray-300 mb-2">{levelInfo.licensed}</p>
+                    <StateMultiSelect value={licensedIn} onChange={setLicensedIn} territories label={levelInfo.licensed} addLabel="Add a state" />
+                  </div>
+                )}
+                <label className="flex items-center gap-2 text-sm text-gray-200">
+                  <input type="checkbox" className="accent-[#ff9900] w-4 h-4" checked={openToWork} onChange={(e) => setOpenToWork(e.target.checked)} />
+                  I'm looking for work
+                </label>
+              </div>
+            )}
+
+            {door === 'owner' && (
+              <fieldset>
+                <legend className="text-xs font-semibold text-gray-300 mb-2">Your role at the firm</legend>
+                <div className="flex flex-wrap gap-1.5">
+                  {FIRM_ROLES.map((r) => (
+                    <button key={r} type="button" aria-pressed={firmRole === r} onClick={() => setFirmRole(firmRole === r ? '' : r)} className={chip(firmRole === r)}>{r}</button>
+                  ))}
+                </div>
+              </fieldset>
+            )}
 
             {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
             <button
@@ -221,7 +305,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, reason, fromLsu }
             {!fromLsu && (
               <>
                 <div className="h-px bg-white/10" aria-hidden="true" />
-                <LsuSignIn />
+                <LsuSignIn secondary />
               </>
             )}
           </div>

@@ -19,7 +19,12 @@ export interface Plan {
   placements?: { state: string; edition: string; status: string; rank?: number | null; score?: number | null }[];
   errors?: string[]; warnings?: string[];
 }
-export interface BatchRow { companyKey: string; status: string; plan: Plan | null; resolvedCompanyId?: string | null; companyId?: string | null; report: string[] }
+export type AiVerdict = 'verified' | 'check' | 'mismatch' | 'closed' | 'unreachable';
+export interface AiCheck {
+  verdict: AiVerdict; confidence: number; summary: string; issues: string[]; checkedUrl?: string | null; checkedAt?: string;
+  signals?: { siteReached?: boolean; redirectedTo?: string | null; nameOnSite?: boolean; phoneOnSite?: boolean | null; emailOnSite?: boolean | null; cityOnSite?: boolean | null; surveyingWords?: boolean };
+}
+export interface BatchRow { companyKey: string; status: string; plan: Plan | null; resolvedCompanyId?: string | null; companyId?: string | null; report: string[]; ai?: AiCheck | null }
 export interface Batch {
   id: string; status: BatchStatus; createdAt: string; username: string; approvedAt?: string | null; committedAt?: string | null; undoneAt?: string | null;
   counts: any; warnings: Issue[]; summary: { create: number; update: number; review: number; rejected: number; uniqueCompanies: number };
@@ -31,6 +36,16 @@ export interface StateRule {
   organizationFilingSource?: string; businessRegistryUrl?: string; bulkAccess?: string; notes?: string; inspectedOn?: string;
   statusMap?: Record<string, string>; recheckDays?: number; reviewedBy?: string; reviewedAt?: string;
 }
+export interface RuleAiField { value: string; quote?: string; url?: string; why?: string }
+export interface RuleAiPage { url: string; finalUrl?: string | null; error?: string | null; moved?: boolean }
+export type RuleCheckStatus = 'ok' | 'changed' | 'moved' | 'unreadable';
+export interface RuleAiResult {
+  pages: RuleAiPage[]; fields: Record<string, RuleAiField>; statusMap: { raw: string; mapped: string; url?: string }[];
+  rejected: { field: string; value: string; reason: string }[]; error?: string;
+  status?: RuleCheckStatus; summary?: string; changedPages?: string[]; checkedAt?: string;
+}
+export interface RuleCheck extends RuleAiResult { state: string }
+export interface StatusSuggestion { raw: string; mapped: string; why: string }
 export interface DueCredential { id: string; companyId: string; companyName: string; state: string; kind: string; number: string; holderName?: string; statusRaw?: string; status?: string; lastCheckedAt?: string; expiresOn?: string; sourceUrl?: string; reasons: string[] }
 export interface DueReview { companyId: string; companyName: string; state: string; decision: string; recheckBy: string }
 export interface Alternate { company_id: string; name: string; score: number; state: string; edition: string; openRank: number }
@@ -42,14 +57,19 @@ export const MAPPED_STATUSES = ['active', 'restricted', 'expired', 'inactive', '
 
 export const dirImport = {
   validate: (payload: unknown) => api<Validation>(`${B}/validate`, { body: { payload } }),
-  stage: (payload: unknown) => api<{ batch: Batch; reused?: boolean }>(`${B}/batches`, { body: { payload } }),
+  stage: (payload: unknown, listPublic = false) => api<{ batch: Batch; reused?: boolean }>(`${B}/batches`, { body: { payload, listPublic } }),
   batches: () => api<{ batches: BatchListItem[] }>(`${B}/batches`),
   batch: (id: string) => api<{ batch: Batch }>(`${B}/batches/${enc(id)}`),
   step: (id: string, action: 'plan' | 'commit' | 'undo', restart = false) => api<StepResult>(`${B}/batches/${enc(id)}/step`, { body: restart ? { action, restart } : { action } }),
   approve: (id: string) => api<{ batch: Batch }>(`${B}/batches/${enc(id)}/approve`, { body: {} }),
+  verify: (id: string, restart = false) => api<StepResult>(`${B}/batches/${enc(id)}/verify`, { body: restart ? { restart } : {} }),
+  verifyOne: (id: string, key: string) => api<{ companyKey: string; ai: AiCheck }>(`${B}/batches/${enc(id)}/rows/${enc(key)}/verify`, { body: {} }),
   match: (id: string, key: string, companyId: string) => api<{ batch: Batch }>(`${B}/batches/${enc(id)}/rows/${enc(key)}/match`, { body: { companyId } }),
   rules: () => api<{ rules: StateRule[] }>(`${B}/state-rules`),
   saveRule: (state: string, rule: Partial<StateRule>) => api<{ rule: StateRule }>(`${B}/state-rules/${enc(state)}`, { method: 'PUT', body: rule }),
+  ruleAi: (state: string, body: { mode: 'draft' | 'check'; urls?: string[]; pasted?: string }) => api<RuleAiResult>(`${B}/state-rules/${enc(state)}/ai`, { body }),
+  ruleStatusAi: (state: string, statuses: string[]) => api<{ suggestions: StatusSuggestion[] }>(`${B}/state-rules/${enc(state)}/ai`, { body: { mode: 'status', statuses } }),
+  ruleChecks: () => api<{ checks: RuleCheck[] }>(`${B}/rule-checks`),
   rechecks: () => api<{ credentials: DueCredential[]; reviews: DueReview[] }>(`${B}/rechecks`),
   recheck: (id: string, body: { status: string; statusRaw: string; expiresOn?: string } | { result: 'source_unavailable'; note: string }) => api<RecheckResult>(`${B}/credentials/${enc(id)}/recheck`, { body }),
   shortlist: (state: string) => api<{ state: string; placements: Placement[] }>(`${B}/shortlists/${enc(state)}`),

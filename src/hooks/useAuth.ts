@@ -15,7 +15,7 @@ export const useAuth = () => {
   const login = useCallback(() => authService.login(), []);
   const logout = useCallback(() => authService.logout(), []);
   const completeProfile = useCallback(
-    (data: { name: string; userType: UserType; email?: string }) => authService.completeProfile(data),
+    (data: { name: string; userType: UserType; email?: string } & Partial<User>) => authService.completeProfile(data),
     []
   );
   const updateUser = useCallback(async (updatedData: Partial<User>) => {

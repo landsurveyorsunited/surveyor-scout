@@ -23,11 +23,12 @@ const OPTIONS: { key: string; label: string; icon: React.ReactNode }[] = [
   { key: 'email', label: 'Email', icon: <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg> },
 ];
 
-export const LsuSignIn: React.FC<{ mode?: 'signIn' | 'signUp' }> = ({ mode = 'signIn' }) => {
+export const LsuSignIn: React.FC<{ mode?: 'signIn' | 'signUp'; /** Inside Surveyor Scout's own sign-in: say plainly these don't sign you in here. */ secondary?: boolean }> = ({ mode = 'signIn', secondary }) => {
   const href = lsuLink(mode);
   return (
     <section aria-labelledby="lsu-title" className="space-y-2">
-      <h3 id="lsu-title" className="text-sm font-bold text-white">{mode === 'signIn' ? 'Sign in to Land Surveyors United' : 'Join Land Surveyors United'}</h3>
+      <h3 id="lsu-title" className="text-sm font-bold text-white">{secondary ? 'Also on Land Surveyors United?' : mode === 'signIn' ? 'Sign in to Land Surveyors United' : 'Join Land Surveyors United'}</h3>
+      {secondary && <p className="text-xs text-gray-400">These open the Land Surveyors United community. They don't sign you in to Surveyor Scout; use websim above for that.</p>}
       <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {OPTIONS.map((o) => (
           <li key={o.key}>

@@ -47,7 +47,13 @@ export const PropertySearch: React.FC<{ onSignIn: () => void; signedIn?: boolean
   const mode: LandingMode = params.get('as') === 'surveyor' ? 'surveyor' : 'need';
   const [crewFirm, setCrewFirm] = useState<string | null>(null);
   const directory = useDirectoryFirms(mode === 'surveyor');
-  const chooseMode = (m: LandingMode) => {
+  const chooseMode = (m: LandingMode | 'owner') => {
+    if (m === 'owner') {
+      hintPersona('employer');
+      rememberRole('Company Owner / Manager');
+      navigate('/list');
+      return;
+    }
     hintPersona(m === 'surveyor' ? 'surveyor' : 'public');
     rememberRole(m === 'surveyor' ? 'Land Surveyor' : 'client');
     setParams({ as: m === 'surveyor' ? 'surveyor' : null, sel: null }, true);
@@ -200,7 +206,7 @@ export const PropertySearch: React.FC<{ onSignIn: () => void; signedIn?: boolean
   return (
     <div ref={scroller} className="w-full h-full overflow-y-auto flex flex-col scroll-pb-[240px] md:scroll-pb-[280px]">
       <div className="max-w-6xl w-full mx-auto px-3 sm:px-4 py-5 pb-6 flex-1">
-        {/* First screen: what the site is, the two doors, then the one form. */}
+        {/* First screen: what the site is, the three doors, then the one form. */}
         <p className="text-sm sm:text-base text-gray-300 mb-3">Surveyor Scout connects property owners with licensed land surveyors, and surveyors with their next job.</p>
         <div className="mb-5"><ModeToggle mode={mode} onChange={chooseMode} /></div>
         {mode === 'surveyor' ? (
@@ -210,7 +216,7 @@ export const PropertySearch: React.FC<{ onSignIn: () => void; signedIn?: boolean
           <label htmlFor="where" className="block text-2xl sm:text-3xl font-black text-white">Where is the property?</label>
           <div className="flex flex-col sm:flex-row gap-2">
             <div className="flex gap-2 sm:flex-1 min-w-0">
-            {state.status !== 'idle' && <StateSelect value={stateChoice} onChange={chooseState} className="shrink-0 w-28 sm:w-48" />}
+            <StateSelect value={stateChoice} onChange={chooseState} className="shrink-0 w-32 sm:w-48" />
             <input id="where" className={`${inputCls} text-base flex-1 min-w-0`} value={where} onChange={(e) => setWhere(e.target.value)} placeholder={stateChoice ? `City, county or ZIP in ${stateName(stateChoice)}` : 'ZIP code, city and state, or county'}
               autoComplete="postal-code" aria-describedby="where-help" aria-invalid={state.status === 'error'} />
             </div>

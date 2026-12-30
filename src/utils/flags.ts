@@ -51,7 +51,10 @@ const stateCodeMap: Record<string, string> = {
     'west virginia': 'wv', 'wv': 'wv',
     'wisconsin': 'wi', 'wi': 'wi',
     'wyoming': 'wy', 'wy': 'wy',
-    'district of columbia': 'dc', 'dc': 'dc', 'washington dc': 'dc'
+    'district of columbia': 'dc', 'dc': 'dc', 'washington dc': 'dc',
+    'puerto rico': 'pr', 'pr': 'pr',
+    'guam': 'gu', 'gu': 'gu',
+    'u.s. virgin islands': 'vi', 'us virgin islands': 'vi', 'vi': 'vi'
 };
 
 const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1581094794329-c8112a89af12?q=80&w=1000&auto=format&fit=crop';
@@ -90,10 +93,13 @@ export const getStateCode = (locationOrState: string | undefined | null): string
     return null;
 };
 
+/** Territories use the country flag set. */
+const TERRITORY_FLAGS = new Set(['pr', 'gu', 'vi']);
+
 /** Small flag icon bundled with the app (80px wide PNG in /flags), or null if the state is unknown. */
 export const getStateFlagIconUrl = (locationOrState: string | undefined | null): string | null => {
     const code = getStateCode(locationOrState);
-    return code ? `./flags/${code}.png` : null;
+    return code ? (TERRITORY_FLAGS.has(code) ? `./flags/countries/${code}.png` : `./flags/${code}.png`) : null;
 };
 
 /** Large flag image used as a backdrop (event cards). Falls back to a generic surveying photo. */

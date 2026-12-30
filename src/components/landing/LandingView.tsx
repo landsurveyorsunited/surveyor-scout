@@ -148,7 +148,8 @@ export const LandingView: React.FC<LandingViewProps> = (props) => {
   if (!blocks.length) return <div className="p-10 text-center text-gray-400">This page has not been generated yet.</div>;
   const visible = blocks.filter(b => edit || !b.hidden);
   const ed = (b: Block) => (...path: (string | number)[]) => (editor ? (v: string) => editor.set(b.id, path, v) : undefined);
-  const toAddress = () => { window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => document.getElementById('lp-addr')?.focus(), 400); };
+  // The page scrolls inside the app's main box, not the window, so scroll the field itself into view.
+  const toAddress = () => { document.getElementById('lp-addr')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => document.getElementById('lp-addr')?.focus({ preventScroll: true }), 400); };
   // The lead block can be hidden or absent; then send the visitor to the directory instead of a dead button.
   const toLead = () => (document.getElementById('lp-lead') ? scrollToId('lp-lead') : !edit && onContinue(q, 'directory'));
   const primary = () => (P.audience === 'owner' ? (layout === 'quote-funnel' ? toAddress() : toLead()) : blocks.some(b => b.type === 'onboard' && !b.hidden) ? scrollToId('lp-onboard') : onGo(dest.path));
@@ -346,7 +347,7 @@ export const LandingView: React.FC<LandingViewProps> = (props) => {
           {(tool.settings.subhead || tool.description) && <p className={`mt-2 max-w-3xl ${s.body}`}>{tool.settings.subhead || tool.description}</p>}
           <div className={`mt-6 overflow-hidden ${s.card}`}>
             {preview || edit ? <div className={`h-56 flex items-center justify-center text-sm ${s.muted}`}>{tool.title} runs here on the live page.</div>
-              : <ToolFrame tool={tool} height={Math.min(tool.settings.height || 820, 900)} />}
+              : <ToolFrame tool={tool} maxHeight={900} lazy />}
           </div>
         </div></section>
       ) : edit ? <section className={sec}><div className={`${wrap} text-sm ${s.muted}`}>No featured tool is set for this page. Choose one in Admin → Landing pages.</div></section> : null;
@@ -454,7 +455,7 @@ export const LandingView: React.FC<LandingViewProps> = (props) => {
       ))}
       {edit && <div className="py-6"><AddHere at={blocks.length} addable={addable} /></div>}
       {tpl === 'neighborly' && !preview && !edit && firstOf('hero') && (
-        <div className="fixed bottom-0 inset-x-0 z-40 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-white/90 backdrop-blur border-t border-stone-200">
+        <div className="fixed bottom-0 max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 z-40 p-3 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-white/90 backdrop-blur border-t border-stone-200">
           <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
             <p className="text-sm font-semibold text-stone-800 truncate">{firstOf('hero')!.d.headline}</p>
             <button type="button" onClick={primary} className="shrink-0 h-11 px-5 rounded-full bg-emerald-700 text-white font-bold">{firstOf('hero')!.d.cta || (P.audience === 'owner' ? 'Get a quote' : dest.label)}</button>

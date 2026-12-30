@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom';
 import type { User } from '../../types.ts';
 import { ApiError } from '../../services/api.ts';
-import { orgService, localDraft, emptyDraft, STATES, type OnboardingDraft, type FirmMatch, type CredentialRule, type OnboardingStatus, type Outcome } from '../../services/orgService.ts';
+import { orgService, localDraft, emptyDraft, type OnboardingDraft, type FirmMatch, type CredentialRule, type OnboardingStatus, type Outcome } from '../../services/orgService.ts';
 import { Field, Notice, StatusChip, btnPrimary, btnSecondary, inputCls, useCredentialRule } from './ui.tsx';
 import { trackUsage } from '../../services/usage.ts';
+import { StateSelect, StateMultiSelect, stateLabel } from '../Landing/StateSelect.tsx';
+import { FIRM_ROLES, FIRM_SIZES, SURVEY_SERVICES } from '../../data/onboarding.ts';
 import { ACADEMY_HOME, ACADEMY_NOTICE, cameFromAcademy, readListPrefill, rememberAcademy, startingDraft } from '../../utils/academy.js';
 // Funnel counters: one anonymous count per step per browser session, tagged only with the referring site. No form content is ever sent.
 const funnel = (step: 'onboard_start' | 'onboard_search' | 'onboard_details' | 'onboard_signin' | 'onboard_submit') => {
@@ -100,6 +102,8 @@ export const OnboardingWizard: React.FC<Props> = ({ user, authLoading, onSignIn,
 
         {start.prefilled && draft.step !== 'done' && <div className="mt-4"><Notice>{ACADEMY_NOTICE}</Notice></div>}
 
+        {!user && !authLoading && draft.step === 'search' && <SignInFirst onSignIn={() => { funnel('onboard_signin'); onSignIn(); }} />}
+
         {user && <MyFirms />}
 
         <div className="mt-6">
@@ -117,6 +121,23 @@ export const OnboardingWizard: React.FC<Props> = ({ user, authLoading, onSignIn,
               : syncState === 'error' ? 'Could not save to your account. Progress is kept on this device.' : ''}
           </p>
         )}
+      </div>
+    </div>
+  );
+};
+
+// ---------- before step 1: an optional sign-in, so it isn't a surprise at submit ----------
+const SKIP_KEY = 'ss.onboard.signinLater';
+const SignInFirst: React.FC<{ onSignIn: () => void }> = ({ onSignIn }) => {
+  const [later, setLater] = useState(() => { try { return !!sessionStorage.getItem(SKIP_KEY); } catch { return false; } });
+  if (later) return null;
+  const skip = () => { try { sessionStorage.setItem(SKIP_KEY, '1'); } catch { /* private mode */ } setLater(true); };
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 p-3 rounded-xl border border-gray-700 bg-gray-900/60">
+      <p className="flex-1 min-w-[12rem] text-sm text-gray-300">You'll need to sign in to submit. Do it now and your answers are saved to your account as you go.</p>
+      <div className="flex items-center gap-2">
+        <button type="button" className={btnPrimary} onClick={onSignIn}>Sign in</button>
+        <button type="button" className="min-h-[40px] px-2 text-sm text-gray-400 hover:text-white underline" onClick={skip}>Later</button>
       </div>
     </div>
   );
@@ -145,15 +166,12 @@ const SearchStep: React.FC<{ draft: OnboardingDraft; setDraft: (p: Partial<Onboa
   return (
     <section aria-labelledby="find-title">
       <h2 id="find-title" className="text-lg font-bold text-white">Is your company already on Surveyor Scout?</h2>
-      <form className="mt-3 grid grid-cols-1 sm:grid-cols-[1fr_8rem] gap-2" onSubmit={(e) => { e.preventDefault(); run(); }} role="search">
+      <form className="mt-3 grid grid-cols-1 sm:grid-cols-[1fr_9rem] gap-2" onSubmit={(e) => { e.preventDefault(); run(); }} role="search">
         <Field label="Company name">
           <input className={inputCls} value={draft.query} autoFocus onChange={(e) => setDraft({ query: e.target.value })} placeholder="e.g. Gulf Coast Geomatics" />
         </Field>
         <Field label="State">
-          <select className={inputCls} value={draft.state} onChange={(e) => setDraft({ state: e.target.value })}>
-            <option value="">Any</option>
-            {STATES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
+          <StateSelect value={draft.state} onChange={(state) => setDraft({ state })} emptyLabel="Any state" territories compact />
         </Field>
       </form>
 
@@ -212,6 +230,10 @@ const DetailsStep: React.FC<{ draft: OnboardingDraft; setDraft: (p: Partial<Onbo
   const [error, setError] = useState('');
   const [duplicates, setDuplicates] = useState<Dup[] | null>(null);
   const set = (k: string, v: string) => setDraft({ form: { ...f, [k]: v } });
+  const picked = (f.serviceChips || '').split('|').filter(Boolean);
+  const serviceStates = (f.serviceStates || '').split('|').filter(Boolean);
+  // Sign-up asked owners for their role at the firm; start from that.
+  useEffect(() => { if (!f.role && user?.firmRole) set('role', user.firmRole); }, [user?.firmRole]);
   const bind = (k: string) => ({ value: f[k] || '', onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => set(k, e.target.value) });
 
   const submit = async (e: React.FormEvent, confirmDistinct = false) => {
@@ -227,7 +249,8 @@ const DetailsStep: React.FC<{ draft: OnboardingDraft; setDraft: (p: Partial<Onbo
         await orgService.requestAccess({ companyId: firmId, role: f.accessRole || 'recruiter', message: f.message });
       } else {
         const res = await orgService.createListing({ name: f.name, address: { street: f.street, city: f.city, state: f.state, zip: f.zip }, phone: f.phone,
-          website: f.website, email: f.email, services: f.services, contactName: f.contactName, role: f.role, attest: f.attest === 'true',
+          website: f.website, email: f.email, services: [...picked, ...(f.services || '').split(',').map((x) => x.trim()).filter(Boolean)],
+          serviceStates, employeeCount: Number(f.employeeCount) || undefined, contactName: f.contactName, role: f.role, attest: f.attest === 'true',
           licenseNumber: f.licenseNumber, credentialKind: rule?.kind, confirmDistinct });
         firmId = res.company.id;
       }
@@ -249,7 +272,12 @@ const DetailsStep: React.FC<{ draft: OnboardingDraft; setDraft: (p: Partial<Onbo
   const contactFields = (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <Field label="Your name"><input className={inputCls} required autoComplete="name" {...bind('contactName')} /></Field>
-      <Field label="Your role at the firm"><input className={inputCls} placeholder="Owner, PLS, office manager…" {...bind('role')} /></Field>
+      <Field label="Your role at the firm">
+        <select className={inputCls} {...bind('role')}>
+          <option value="">Choose…</option>
+          {[...new Set([...FIRM_ROLES, ...(f.role && !FIRM_ROLES.includes(f.role) ? [f.role] : [])])].map((r) => <option key={r} value={r}>{r}</option>)}
+        </select>
+      </Field>
       <Field label="Business phone"><input className={inputCls} type="tel" autoComplete="tel" {...bind('phone')} /></Field>
       <Field label="Business email" hint="An address on the firm's website domain speeds up review."><input className={inputCls} type="email" autoComplete="email" {...bind('email')} /></Field>
     </div>
@@ -305,16 +333,37 @@ const DetailsStep: React.FC<{ draft: OnboardingDraft; setDraft: (p: Partial<Onbo
                 <Field label="Company name" className="sm:col-span-2"><input className={inputCls} required {...bind('name')} /></Field>
                 <Field label="Street address" className="sm:col-span-2"><input className={inputCls} autoComplete="street-address" {...bind('street')} /></Field>
                 <Field label="City"><input className={inputCls} required autoComplete="address-level2" {...bind('city')} /></Field>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-[1fr_6.5rem] gap-3">
                   <Field label="State">
-                    <select className={inputCls} required {...bind('state')}>
-                      <option value="">—</option>{STATES.map((s) => <option key={s} value={s}>{s}</option>)}
-                    </select>
+                    <StateSelect value={f.state || ''} onChange={(v) => set('state', v)} emptyLabel={null} territories compact required />
                   </Field>
                   <Field label="ZIP"><input className={inputCls} autoComplete="postal-code" {...bind('zip')} /></Field>
                 </div>
                 <Field label="Website"><input className={inputCls} type="url" placeholder="https://" {...bind('website')} /></Field>
-                <Field label="Services" hint="Separate with commas."><input className={inputCls} placeholder="Boundary, ALTA, Topographic" {...bind('services')} /></Field>
+                <fieldset className="sm:col-span-2">
+                  <legend className="text-xs font-semibold text-gray-300 mb-1">Services</legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SURVEY_SERVICES.map((sv) => {
+                      const on = picked.includes(sv);
+                      return <button key={sv} type="button" aria-pressed={on} onClick={() => set('serviceChips', (on ? picked.filter((x) => x !== sv) : [...picked, sv]).join('|'))} className={chip(on)}>{sv}</button>;
+                    })}
+                  </div>
+                  <input className={`${inputCls} mt-2`} placeholder="Anything else? Separate with commas" aria-label="Other services" {...bind('services')} />
+                </fieldset>
+                <div className="sm:col-span-2">
+                  <p className="text-xs font-semibold text-gray-300 mb-1">States you cover statewide <span className="font-normal text-gray-400">(optional)</span></p>
+                  <StateMultiSelect value={serviceStates} onChange={(v) => set('serviceStates', v.join('|'))} territories label="States you cover statewide" max={20} />
+                  <p className="text-xs text-gray-400 mt-1">Most firms leave this empty. You'll set the counties you serve{f.state ? ` in ${stateLabel(f.state)}` : ''} after review.</p>
+                </div>
+                <fieldset className="sm:col-span-2">
+                  <legend className="text-xs font-semibold text-gray-300 mb-1">Firm size</legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {FIRM_SIZES.map((z) => {
+                      const on = f.employeeCount === String(z.count);
+                      return <button key={z.count} type="button" aria-pressed={on} onClick={() => set('employeeCount', on ? '' : String(z.count))} className={chip(on)}>{z.label}</button>;
+                    })}
+                  </div>
+                </fieldset>
               </div>
               {contactFields}{credentialField}{attest}
             </>
@@ -334,6 +383,8 @@ const DetailsStep: React.FC<{ draft: OnboardingDraft; setDraft: (p: Partial<Onbo
     </section>
   );
 };
+
+const chip = (on: boolean) => `min-h-[36px] px-3 rounded-full border text-sm transition-colors focus-visible:ring-2 focus-visible:ring-brand-accent outline-none ${on ? 'border-brand-accent bg-brand-accent/10 text-white font-semibold' : 'border-gray-700 text-gray-300 hover:border-gray-500'}`;
 
 const SkeletonRows = () => (
   <div role="status" aria-label="Searching" className="space-y-2">

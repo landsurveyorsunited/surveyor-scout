@@ -166,10 +166,10 @@ test('outbound job feed lists only jobs posted here, in aggregator XML', async (
   assert.match(xml, /Trimble &amp; Carlson/);
 });
 
-test('AI instructions: only the owner can reload them, and all five must be present', async () => {
+test('AI instructions: only the owner can reload them, and all of them must be present', async () => {
   const h = harness();
-  assert.deepEqual((await h.request('/api/admin/server-text', 'GET', undefined, OWNER_ID)).body.missing.length, 5);
-  const text = { AI_SYSTEM: 'a', MARVIN_ACTIONS: 'b', MARVIN_PUBLIC: 'c', MARVIN_OWNER: 'd', TRAVEL_SYSTEM: 'e' };
+  assert.deepEqual((await h.request('/api/admin/server-text', 'GET', undefined, OWNER_ID)).body.missing.length, 9);
+  const text = { AI_SYSTEM: 'a', MARVIN_ACTIONS: 'b', MARVIN_PUBLIC: 'c', MARVIN_OWNER: 'd', TRAVEL_SYSTEM: 'e', DIR_AI_CHECK: 'f', DIR_RULE_DRAFT: 'g', DIR_RULE_CHECK: 'h', DIR_RULE_STATUS: 'i' };
   assert.equal((await h.request('/api/admin/server-text', 'PUT', { text }, 'owner')).status, 403, 'firm owners are not project owners');
   assert.equal((await h.request('/api/admin/server-text', 'PUT', { text: { AI_SYSTEM: 'a' } }, OWNER_ID)).status, 400);
   const r = await h.request('/api/admin/server-text', 'PUT', { text }, OWNER_ID);

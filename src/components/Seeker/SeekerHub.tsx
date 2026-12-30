@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { User } from '../../types.ts';
-import { STATES } from '../../services/orgService.ts';
+import { StateSelect } from '../Landing/StateSelect.tsx';
 import { jobsV2, ROLE_FAMILY_LABELS, SENIORITY_LABELS, WORK_STYLE_LABELS, TRAVEL_LABELS, PROJECT_LABELS, CRED_LABELS, STATE_CREDS, REASON_TEXT, type Reason } from '../../services/jobsV2.ts';
 import { Field, Notice, StatusChip, LoadingBlock, btnPrimary, btnSecondary, btnDanger, inputCls, fmtDate } from '../Org/ui.tsx';
 import { JobResult } from '../Jobs/JobFinder.tsx';
@@ -281,8 +281,9 @@ const Preferences: React.FC = () => {
             <div key={i} className="flex flex-wrap gap-2 items-end">
               <select className={`${inputCls} flex-1 min-w-[12rem]`} aria-label="Credential" value={c.kind} onChange={(e) => setF({ ...f, credentials: f.credentials.map((x: any, j: number) => (j === i ? { ...x, kind: e.target.value } : x)) })}>
                 {Object.entries(CRED_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-              <select className={`${inputCls} w-24`} aria-label="State" value={c.jurisdiction} onChange={(e) => setF({ ...f, credentials: f.credentials.map((x: any, j: number) => (j === i ? { ...x, jurisdiction: e.target.value } : x)) })}>
-                <option value="">State</option>{!STATE_CREDS.has(c.kind) && <option value="ANY">National</option>}{STATES.map((s) => <option key={s}>{s}</option>)}</select>
+              <StateSelect className="w-32" compact territories emptyLabel={null} label="Where it's held" value={c.jurisdiction}
+                extra={STATE_CREDS.has(c.kind) ? undefined : [{ code: 'ANY', name: 'National' }]}
+                onChange={(v) => setF({ ...f, credentials: f.credentials.map((x: any, j: number) => (j === i ? { ...x, jurisdiction: v } : x)) })} />
               <button type="button" className={btnDanger} onClick={() => setF({ ...f, credentials: f.credentials.filter((_: any, j: number) => j !== i) })}>Remove</button>
             </div>
           ))}

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { User } from '../../types.ts';
 import { api } from '../../services/api.ts';
 import { useToast } from '../../hooks/useToast.ts';
-import { US_STATES } from '../../utils/usStates.ts';
+import { StateSelect } from '../Landing/StateSelect.tsx';
 import { splitList } from '../../utils/resume.ts';
 import { Page, Card, inputCls, btnPrimary, btnGhost } from './Page.tsx';
 import { MessageDialog } from './MessageDialog.tsx';
@@ -50,10 +50,7 @@ export const MentorshipPage: React.FC<Props> = ({ user, onSignIn }) => {
           <SearchIcon className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input className={`${inputCls} pl-9`} placeholder="PLS exam, boundary law, GIS, business…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <select className={`${inputCls} sm:w-44`} value={state} onChange={(e) => setState(e.target.value)} aria-label="State">
-          <option value="">All states</option>
-          {US_STATES.map((s) => <option key={s.abbr} value={s.abbr}>{s.name}</option>)}
-        </select>
+        <StateSelect className="sm:w-52" value={state} onChange={setState} emptyLabel="All states" />
       </div>
 
       {error && <p className="text-sm text-red-400">{error}</p>}
@@ -130,10 +127,7 @@ const MentorForm: React.FC<{ user: User; existing?: Mentor; onClose: () => void;
         <input className={inputCls} required placeholder="Headline (e.g. PLS, 20 yrs boundary & ALTA)" value={f.headline} onChange={(e) => setF({ ...f, headline: e.target.value })} />
         <input className={inputCls} placeholder="Topics you can help with (comma separated)" value={f.specialties} onChange={(e) => setF({ ...f, specialties: e.target.value })} />
         <div className="grid grid-cols-2 gap-2">
-          <select className={inputCls} value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} aria-label="State">
-            <option value="">State</option>
-            {US_STATES.map((s) => <option key={s.abbr} value={s.abbr}>{s.name}</option>)}
-          </select>
+          <StateSelect value={f.state} onChange={(state) => setF({ ...f, state })} emptyLabel={null} territories />
           <input className={inputCls} inputMode="numeric" placeholder="Years in surveying" value={f.years} onChange={(e) => setF({ ...f, years: e.target.value.replace(/\D/g, '').slice(0, 2) })} />
         </div>
         <textarea className={inputCls} rows={4} placeholder="A little about you and how you like to mentor" value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} />

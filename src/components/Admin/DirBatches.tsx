@@ -44,6 +44,7 @@ export const DirBatches: React.FC<{ confirmAction: (c: any) => void; onDataChang
   const [pasted, setPasted] = useState(initialText);
   const [validation, setValidation] = useState<Validation | null>(null);
   const [busy, setBusy] = useState(false);
+  const [listPublic, setListPublic] = useState(true);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error' | 'warn'; text: string } | null>(null);
 
   const refresh = useCallback(async () => {
@@ -83,7 +84,7 @@ export const DirBatches: React.FC<{ confirmAction: (c: any) => void; onDataChang
     if (payload === undefined) return;
     setBusy(true);
     try {
-      const r = await dirImport.stage(payload);
+      const r = await dirImport.stage(payload, listPublic);
       setMsg({ tone: r.reused ? 'warn' : 'success', text: r.reused ? 'This exact batch was staged before. Opened it.' : 'Batch staged. Plan it next.' });
       setValidation(null); clearFile(); setPasted('');
       setOpenId(r.batch.id);
@@ -115,6 +116,11 @@ export const DirBatches: React.FC<{ confirmAction: (c: any) => void; onDataChang
             <textarea value={pasted} onChange={(e) => { setPasted(e.target.value); setValidation(null); }} rows={6} spellCheck={false}
               placeholder="…or paste JSON here" aria-label="Import JSON" className={`${inputCls} font-mono text-xs`} />
           )}
+          <label className="flex items-start gap-2 text-sm text-white cursor-pointer">
+            <input type="checkbox" checked={listPublic} onChange={(e) => setListPublic(e.target.checked)} className="mt-0.5 w-5 h-5 accent-orange-500" />
+            <span>List these firms publicly as unclaimed
+              <span className="block text-xs text-gray-400">Off: firms stay hidden unless they have a shortlist placement. Undo hides them again either way.</span></span>
+          </label>
           <div className={`flex flex-wrap gap-2 ${cardActions}`}>
             <button onClick={check} disabled={busy || !(fileText || pasted.trim())} className={btnSecondary}>{busy ? 'Working…' : 'Check'}</button>
             <button onClick={stage} disabled={busy || !(fileText || pasted.trim()) || (validation ? !validation.valid : false)} className={btnPrimary}>Stage batch</button>

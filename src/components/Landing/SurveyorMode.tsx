@@ -7,10 +7,13 @@ import type { GlobePin } from './HalfGlobe.tsx';
 
 export type LandingMode = 'need' | 'surveyor';
 
-/** The two doors on the first screen: "Find a surveyor" (default) or "I'm a surveyor". */
-export const ModeToggle: React.FC<{ mode: LandingMode; onChange: (m: LandingMode) => void }> = ({ mode, onChange }) => (
+/**
+ * The three doors on the first screen: "Find a surveyor" (default), "I'm a surveyor", or "I run a firm".
+ * The firm door doesn't switch this page; it goes to the claim-or-list wizard.
+ */
+export const ModeToggle: React.FC<{ mode: LandingMode; onChange: (m: LandingMode | 'owner') => void }> = ({ mode, onChange }) => (
   <div role="radiogroup" aria-label="Who are you?" className="mode-split">
-    {([['need', 'Find a surveyor'], ['surveyor', "I'm a surveyor"]] as const).map(([id, label]) => (
+    {([['need', 'Find a surveyor'], ['surveyor', "I'm a surveyor"], ['owner', 'I run a firm']] as const).map(([id, label]) => (
       <button key={id} type="button" role="radio" aria-checked={mode === id} onClick={() => onChange(id)} className={mode === id ? 'is-on' : ''}>
         {label}
       </button>

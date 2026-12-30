@@ -360,7 +360,8 @@ html.high-contrast .backdrop-blur-sm, html.high-contrast .backdrop-blur-md { bac
 }
 .mode-split button:not(.is-on):hover { color: #f3d77a; background: rgba(243, 215, 122, 0.08); }
 .mode-split button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-@media (max-width: 380px) { .mode-split button { padding: 0 0.75rem; font-size: 0.8rem; } }
+@media (max-width: 480px) { .mode-split button { padding: 0 0.6rem; font-size: 0.78rem; } }
+@media (max-width: 360px) { .mode-split button { padding: 0 0.45rem; font-size: 0.72rem; } }
 
 /* Header: the admin quick-access badge. */
 .admin-badge {

@@ -6,7 +6,8 @@ import { DirBatchRow } from './DirBatchRow.tsx';
 import { BatchStatusChip, LoadError, PillTabs, btnPrimary, btnSecondary, btnDanger, errText } from './dirUi.tsx';
 import { dirImport, type Batch } from '../../services/dirImport.ts';
 
-type Filter = 'all' | 'create' | 'update' | 'review' | 'rejected' | 'problems';
+type Filter = 'all' | 'create' | 'update' | 'review' | 'rejected' | 'problems' | 'flagged';
+const FLAGGED = new Set(['check', 'mismatch', 'closed', 'unreachable']);
 const PAGE = 100;
 const STEP_LABEL = { plan: 'Planning', commit: 'Committing', undo: 'Undoing' } as const;
 
@@ -72,6 +73,37 @@ export const DirBatchDetail: React.FC<{ id: string; confirmAction: (c: any) => v
     finally { setBusy(false); }
   };
 
+  /** AI listing check: advisory notes per firm, a few firms per call until done. Never changes the plan. */
+  const verifyAll = async (restart = false) => {
+    setBusy(true); setMsg(null); setProgress('AI checking listings…');
+    try {
+      let first = true;
+      for (let guard = 0; guard < 10000; guard++) {
+        const r = await dirImport.verify(id, restart && first);
+        first = false;
+        if (r.done) {
+          const b = r.batch || (await dirImport.batch(id)).batch;
+          setBatch(b);
+          const n = b.rows.filter((x) => x.ai && FLAGGED.has(x.ai.verdict)).length;
+          setMsg({ tone: n ? 'warn' : 'success', text: n ? `AI check done. ${n} listing${n > 1 ? 's' : ''} flagged for a closer look.` : 'AI check done. Nothing flagged.' });
+          if (n) setFilter('flagged');
+          break;
+        }
+        setProgress(`AI checking listings… ${r.remaining.toLocaleString()} left`);
+      }
+    } catch (e) { setMsg({ tone: 'error', text: errText(e) }); await load(); }
+    finally { setBusy(false); setProgress(''); }
+  };
+
+  const verifyOne = async (key: string) => {
+    setBusy(true); setMsg(null); setProgress('AI checking listing…');
+    try {
+      const { ai } = await dirImport.verifyOne(id, key);
+      setBatch((b) => b && { ...b, rows: b.rows.map((x) => x.companyKey === key ? { ...x, ai } : x) });
+    } catch (e) { setMsg({ tone: 'error', text: errText(e) }); }
+    finally { setBusy(false); setProgress(''); }
+  };
+
   const undo = () => confirmAction({
     title: 'Undo this batch?',
     message: 'Restores what each firm had before this batch. Anything changed since the import is kept and noted in the firm\'s report.',
@@ -86,7 +118,9 @@ export const DirBatchDetail: React.FC<{ id: string; confirmAction: (c: any) => v
   const s = batch.summary;
   const planned = batch.rows.filter((r) => r.plan).length;
   const canMatch = batch.status === 'staged' || batch.status === 'planned';
-  const rows = batch.rows.filter((r) => filter === 'all' ? true : filter === 'problems' ? (r.plan?.errors?.length || r.report.length) : r.plan?.action === filter);
+  const rows = batch.rows.filter((r) => filter === 'all' ? true : filter === 'problems' ? (r.plan?.errors?.length || r.report.length) : filter === 'flagged' ? (r.ai && FLAGGED.has(r.ai.verdict)) : r.plan?.action === filter);
+  const aiDone = batch.rows.filter((r) => r.ai).length;
+  const flagged = batch.rows.filter((r) => r.ai && FLAGGED.has(r.ai.verdict)).length;
   const problems = batch.rows.filter((r) => r.plan?.errors?.length || r.report.length).length;
   const reportRows = batch.rows.filter((r) => r.report.length);
 
@@ -99,6 +133,7 @@ export const DirBatchDetail: React.FC<{ id: string; confirmAction: (c: any) => v
       <p className="text-xs text-gray-400">
         Staged {fmtDate(batch.createdAt)}{batch.username ? ` by ${batch.username}` : ''}
         {batch.committedAt && ` · committed ${fmtDate(batch.committedAt)}`}{batch.undoneAt && ` · undone ${fmtDate(batch.undoneAt)}`}
+        {' · '}{batch.counts?.listPublic ? 'Firms listed publicly as unclaimed' : 'Firms hidden unless shortlisted'}
       </p>
 
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
@@ -119,6 +154,7 @@ export const DirBatchDetail: React.FC<{ id: string; confirmAction: (c: any) => v
         {batch.status === 'planned' && <button disabled={busy} onClick={() => loop('plan', true)} className={btnSecondary}>Plan again</button>}
         {batch.status === 'planned' && <button disabled={busy || s.review > 0} onClick={approve} className={btnPrimary}>Approve</button>}
         {(batch.status === 'approved' || batch.status === 'committing') && <button disabled={busy} onClick={() => loop('commit')} className={btnPrimary}>{batch.status === 'committing' ? 'Continue commit' : 'Commit'}</button>}
+        <button disabled={busy} onClick={() => verifyAll(aiDone === batch.rows.length)} className={btnSecondary}>{aiDone === 0 ? 'AI check listings' : aiDone < batch.rows.length ? `Continue AI check (${aiDone}/${batch.rows.length})` : 'AI check again'}</button>
         {(batch.status === 'committed' || batch.status === 'undoing') && <button disabled={busy} onClick={batch.status === 'undoing' ? () => loop('undo') : undo} className={btnDanger}>{batch.status === 'undoing' ? 'Continue undo' : 'Undo'}</button>}
       </div>
       {batch.status === 'planned' && s.review > 0 && <p className="text-xs text-amber-300">Resolve the {s.review} firm{s.review > 1 ? 's that need' : ' that needs'} review before approving.</p>}
@@ -149,11 +185,11 @@ export const DirBatchDetail: React.FC<{ id: string; confirmAction: (c: any) => v
 
       <div className="space-y-2">
         <PillTabs label="Show firms" value={filter} onChange={(f) => { setFilter(f); setLimit(PAGE); }} options={[
-          ['all', `All ${batch.rows.length}`], ['create', `New ${s.create}`], ['update', `Updates ${s.update}`], ['review', `Review ${s.review}`], ['rejected', `Rejected ${s.rejected}`], ['problems', `Problems ${problems}`],
+          ['all', `All ${batch.rows.length}`], ['create', `New ${s.create}`], ['update', `Updates ${s.update}`], ['review', `Review ${s.review}`], ['rejected', `Rejected ${s.rejected}`], ['problems', `Problems ${problems}`], ...(aiDone ? [['flagged', `AI flagged ${flagged}`] as const] : []),
         ] as const} />
         {!rows.length ? <p className="text-sm text-gray-400">Nothing here.</p> : (
           <ul className="space-y-2">
-            {rows.slice(0, limit).map((r) => <DirBatchRow key={r.companyKey} row={r} canMatch={canMatch} busy={busy} onMatch={(cid) => match(r.companyKey, cid)} />)}
+            {rows.slice(0, limit).map((r) => <DirBatchRow key={r.companyKey} row={r} canMatch={canMatch} busy={busy} onMatch={(cid) => match(r.companyKey, cid)} onVerify={() => verifyOne(r.companyKey)} />)}
           </ul>
         )}
         {rows.length > limit && <button onClick={() => setLimit((l) => l + PAGE)} className={`${btnSecondary} max-md:w-full`}>Show more ({(rows.length - limit).toLocaleString()} left)</button>}

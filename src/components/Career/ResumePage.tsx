@@ -13,10 +13,10 @@ import { Link } from 'react-router-dom';
 import { SKILL_CHIPS, EQUIPMENT_CHIPS, SOFTWARE_CHIPS, CERT_CHIPS } from '../../utils/surveyingTerms.ts';
 import { ChipField } from './resume/ChipField.tsx';
 import { LicensesEditor } from './resume/LicensesEditor.tsx';
+import { StateSelect } from '../Landing/StateSelect.tsx';
 import { BulletHelper } from './resume/BulletHelper.tsx';
 import { ImportPanel } from './resume/ImportPanel.tsx';
 import { TailorTool } from './resume/TailorTool.tsx';
-import { US_STATES } from '../../utils/usStates.ts';
 import { ACADEMY_HOME, ACADEMY_NOTICE, readResumePrefill, rememberAcademy, resumeSuggestions } from '../../utils/academy.js';
 import { Page, Card, SignInGate, inputCls, btnPrimary, btnGhost } from './Page.tsx';
 import { ArrowDownTrayIcon, PlusIcon, TrashIcon, EyeIcon, MarvinIcon } from '../icons.tsx';
@@ -138,10 +138,7 @@ const ResumeEditor: React.FC<Props & { user: User }> = ({ user, onUserUpdate, jo
               <Field label="Phone"><input className={inputCls} type="tel" inputMode="tel" autoComplete="tel" value={resume.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
               <Field label="City"><input className={inputCls} value={resume.city} onChange={(e) => set('city', e.target.value)} /></Field>
               <Field label="State">
-                <select className={inputCls} value={resume.state} onChange={(e) => set('state', e.target.value)}>
-                  <option value="">—</option>
-                  {US_STATES.map((s) => <option key={s.abbr} value={s.abbr}>{s.name}</option>)}
-                </select>
+                <StateSelect value={resume.state} onChange={(v) => set('state', v)} emptyLabel={null} territories />
               </Field>
             </div>
             <Field label="Links (website, LinkedIn, ORCID — one per line)" className="mt-3">
