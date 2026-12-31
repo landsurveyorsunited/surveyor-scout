@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { Fence, MapPinned } from 'lucide-react';
 import { lnd, type Tool } from '../../services/toolsService.ts';
 
-/** The two homeowner tools, hidden until "More tools" in the top bar drops them in. */
+/** The two homeowner tools, hidden until Public Tools in the top bar drops them in. */
 const TOOLS = [
   { slug: 'boundarywise', name: 'BoundaryWise', line: 'Check your property line', Icon: MapPinned },
   { slug: 'fenceline', name: 'Fenceline', line: 'Design your fence', Icon: Fence },
@@ -34,7 +35,7 @@ export const toolDrop = {
 
 const LIFT_MS = 420;
 
-/** Drops the tool buttons from the top of the screen, one after the other, just under the top bar. */
+/** Drops the tool buttons from the top of the screen in sequence. */
 export const ToolDrop: React.FC = () => {
   const tools = useLiveTools();
   const isOpen = toolDrop.use();
@@ -53,13 +54,13 @@ export const ToolDrop: React.FC = () => {
   }, [isOpen]);
   if (!mounted || !tools.length) return null;
 
-  return (
-    <nav id="tool-drop" aria-label="More tools" className="absolute left-0 right-0 top-full pointer-events-none flex justify-center gap-3 md:gap-6 px-3 pt-3">
+  return createPortal(
+    <nav id="tool-drop" aria-label="Public Tools" aria-hidden={!isOpen} className="tool-drop-tray fixed inset-x-0 pointer-events-none flex justify-center gap-3 md:gap-6 px-3">
       {tools.map((t, i) => (
         // The wrapper falls; the button keeps its own transform for the press.
-        <div key={t.slug} className={`pointer-events-auto max-md:flex-1 max-md:max-w-[220px] ${isOpen ? 'tool-drop-in' : 'tool-drop-out'}`}
+        <div key={t.slug} className={`max-md:flex-1 max-md:max-w-[220px] ${isOpen ? 'pointer-events-auto tool-drop-in' : 'tool-drop-out'}`}
           style={{ animationDelay: `${(isOpen ? i : tools.length - 1 - i) * 160}ms` }}>
-          <Link to={`/tool/${t.slug}?utm_source=topbar&utm_medium=more_tools`} onClick={toolDrop.close}
+          <Link to={`/tool/${t.slug}?utm_source=topbar&utm_medium=more_tools`} onClick={toolDrop.close} tabIndex={isOpen ? undefined : -1}
             className="btn-gold-3d tool-btn-3d rounded-2xl flex items-center gap-2.5 px-4 py-3 min-h-[44px] max-md:justify-center">
             <t.Icon className="w-6 h-6 shrink-0" aria-hidden="true" />
             <span className="flex flex-col leading-tight text-left">
@@ -69,6 +70,7 @@ export const ToolDrop: React.FC = () => {
           </Link>
         </div>
       ))}
-    </nav>
+    </nav>,
+    document.body
   );
 };

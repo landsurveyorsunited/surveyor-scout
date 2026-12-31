@@ -7,6 +7,7 @@ import { viewAs, VIEW_ROLES, type ViewRole } from '../../services/viewAs.ts';
 import { NotifyToggle } from '../NotifyToggle.tsx';
 import { MarvinIcon } from '../icons.tsx';
 import { MemberCard } from './MemberCard.tsx';
+import { ExchangeSummary } from '../Exchange/ExchangeSummary.tsx';
 
 interface Props {
   user: User;
@@ -110,6 +111,7 @@ export const AccountMenu: React.FC<Props> = (p) => {
           <div>
             <L to="/inbox">{t('menu.inbox')}{p.inboxCount > 0 && <span className="text-xs font-black text-black bg-brand-accent rounded-full px-1.5 tabular-nums">{p.inboxCount}</span>}</L>
             <L to="/my-requests">My survey requests</L>
+            <ExchangeSummary variant="menu" className={item} onNavigate={onClose} />
             <NotifyToggle variant="menu" label={ownsFirm ? 'Notify me about jobs, leads & applicants' : 'Notify me about my requests & applications'} />
             <button role="menuitem" onClick={go(p.onEnableMarvin)} className={`${item} justify-start gap-2 text-brand-accent`}><MarvinIcon className="w-4 h-4" /> {t('menu.askMarvin')}</button>
             {p.onInstallApp && <button role="menuitem" onClick={go(p.onInstallApp)} className={`${item} text-emerald-300`}>{t('menu.installApp')}</button>}

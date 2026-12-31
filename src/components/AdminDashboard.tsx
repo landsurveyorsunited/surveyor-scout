@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Inbox, Flag, Building2, Users, Rss, UserPlus, TrendingUp, History, KeyRound, ShoppingBag, Tag, ShieldCheck, ListChecks, Gauge, MapPinned, Handshake, Bot, Github, Link2, Shuffle, Puzzle, LayoutTemplate, Bug } from 'lucide-react';
+import { Inbox, Flag, Building2, Users, Rss, UserPlus, TrendingUp, History, KeyRound, ShoppingBag, Tag, ShieldCheck, ListChecks, Gauge, MapPinned, Handshake, Bot, Github, Link2, Shuffle, Puzzle, LayoutTemplate, Bug, HandHeart } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { adminService, AdminCounts } from '../services/adminService.ts';
 
@@ -27,6 +27,7 @@ const AffiliatePanel = lazy(() => import('./Admin/AffiliatePanel.tsx').then(m =>
 const MatchingPanel = lazy(() => import('./Admin/MatchingPanel.tsx').then(m => ({ default: m.MatchingPanel })));
 const ToolsPanel = lazy(() => import('./Admin/ToolsPanel.tsx').then(m => ({ default: m.ToolsPanel })));
 const ErrorsPanel = lazy(() => import('./Admin/ErrorsPanel.tsx').then(m => ({ default: m.ErrorsPanel })));
+const ExchangeAdmin = lazy(() => import('./Exchange/ExchangeAdmin.tsx').then(m => ({ default: m.ExchangeAdmin })));
 const LandingGenPanel = lazy(() => import('./Admin/LandingGenPanel.tsx').then(m => ({ default: m.LandingGenPanel })));
 
 export interface ConfirmConfig {
@@ -66,6 +67,7 @@ const TABS = [
     { id: 'errors', label: 'Errors', icon: Bug },
     { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag },
     { id: 'listings', label: 'Member listings', icon: Tag },
+    { id: 'exchange', label: 'Equipment Exchange', icon: HandHeart },
     { id: 'programs', label: 'Recruiters & vendors', icon: Handshake },
     { id: 'tools', label: 'Tools', icon: Puzzle },
     { id: 'landing', label: 'Landing pages', icon: LayoutTemplate },
@@ -212,6 +214,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ tab, onDataChange }) =>
             case 'activity': return <ActivityPanel onDataChange={changed} confirmAction={setConfirmConfig} />;
             case 'marketplace': return <MarketplacePanel />;
             case 'listings': return <ListingsPanel onDataChange={changed} confirmAction={setConfirmConfig} />;
+            case 'exchange': return <AdminPanel title="A to Zenith Equipment Exchange"><ExchangeAdmin /></AdminPanel>;
             case 'programs': return <PartnerAppsPanel />;
             case 'tools': return <ToolsPanel confirmAction={setConfirmConfig} />;
             case 'landing': return <LandingGenPanel confirmAction={setConfirmConfig} />;

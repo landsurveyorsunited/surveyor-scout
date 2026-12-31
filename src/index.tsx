@@ -37,7 +37,7 @@ installErrorReporting();
     mentorship: '/mentorship', marketplace: '/marketplace', requests: '/my-requests', seeker: '/my-jobs', list: '/list', 'post-job': '/post-job', find: '/find' };
   const path = (mode && MODE_PATHS[mode]) || '/directory';
   // Notification links carry the page's own query (firm, tab, view…): it belongs to the hash route.
-  const carry = !!mode && ['org', 'employer', 'requests', 'seeker', 'list', 'post-job', 'find'].includes(mode);
+  const carry = !!mode && ['org', 'employer', 'requests', 'seeker', 'list', 'post-job', 'find', 'marketplace'].includes(mode);
   const hp = new URLSearchParams();
   if (sp.get('view') === 'map') hp.set('view', 'map');
   const shared = [sp.get('title'), sp.get('text'), sp.get('url')].filter(Boolean).join(' ').trim();

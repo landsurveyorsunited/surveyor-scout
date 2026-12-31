@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, ListChecks, Search, LocateFixed, Users, ChevronsLeft, ChevronsRight, LayoutGrid, Store } from 'lucide-react';
+import { Plus, ListChecks, Search, LocateFixed, Users, ChevronsLeft, ChevronsRight, LayoutGrid, Store, HandHeart } from 'lucide-react';
+import { exchangeLink } from './Exchange/exchange.ts';
 import type { User } from '../types.ts';
 import { api } from '../services/api.ts';
 import { MarketCard, MarketGridSkeleton, type MarketItem } from './MarketCard.tsx';
@@ -229,6 +230,9 @@ export const Marketplace: React.FC<{ user?: User | null; onSignIn?: () => void }
               <ChevronsLeft className="w-4 h-4" />
             </button>
           </div>
+          <Link to={exchangeLink()} className="mx-2 mt-2 px-3 py-2 rounded-lg text-sm font-bold flex items-center gap-2 border border-teal-400/40 bg-teal-950/40 text-teal-100 hover:bg-teal-900/60">
+            <HandHeart size={16} aria-hidden="true" /> Equipment Donations
+          </Link>
           <nav className="flex-1 overflow-y-auto p-2 space-y-0.5" role="tablist" aria-orientation="vertical">
             {allCats.map((c) => (
               <button key={c.name} role="tab" aria-selected={c.name === category} onClick={() => pick(c.name)} className={sideItem(c.name === category)}>
@@ -270,10 +274,13 @@ export const Marketplace: React.FC<{ user?: User | null; onSignIn?: () => void }
           </div>
         </div>
         {/* Phones keep the horizontal chip row; md+ uses the sidebar. */}
-        <div className="md:hidden flex gap-2 overflow-x-auto pb-3 mb-4 -mx-4 px-4 scrollbar-none" role="tablist" aria-label="Categories">
+        <div className="md:hidden flex gap-2 overflow-x-auto pb-3 mb-4 -mx-4 px-4 scrollbar-none">
+          <Link to={exchangeLink()} className="shrink-0 px-3 py-1.5 rounded-full text-sm font-bold border border-teal-400/50 bg-teal-950/50 text-teal-100 inline-flex items-center gap-1"><HandHeart size={14} aria-hidden="true" />Equipment Donations</Link>
+          <div className="flex gap-2" role="tablist" aria-label="Categories">
           {allCats.map((c) => (
             <button key={c.name} role="tab" aria-selected={c.name === category} onClick={() => pick(c.name)} className={chip(c.name === category)}>{c.name}</button>
           ))}
+          </div>
         </div>
 
         {error && <p className="text-sm text-red-400" role="alert">{error}</p>}

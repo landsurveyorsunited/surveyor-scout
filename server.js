@@ -11233,6 +11233,33 @@ const companies=await all(`SELECT id,json_extract(data,'$.name')AS name,'owner' 
 const orgs=await all("SELECT o.id,o.kind,o.name,CASE WHEN o.owner_id=?1 THEN 'owner' ELSE m.role END AS role FROM partner_orgs o LEFT JOIN partner_members m ON m.org_id=o.id AND m.user_id=?1 AND m.removed_at IS NULL WHERE o.status='active' AND(o.owner_id=?1 OR m.user_id IS NOT NULL)",u).catch(()=>[]);
 return ok({known:!!(await one('SELECT 1 AS y FROM profiles WHERE user_id=?',u)),companies,orgs});
 }
+async function zenithGateway(me,url,method,body,maintenance=false){
+const config=await ENV.SECRETS?.getMany(['EXCHANGE_LINK_SECRET','ZENITH_EXCHANGE_PROJECT']).catch(()=>null);
+const key=config?.EXCHANGE_LINK_SECRET,id=config?.ZENITH_EXCHANGE_PROJECT;
+if(!key||key.length<40||!id||!/^[a-z0-9]{20}$/i.test(id)||id==='h7eggk0pal4mop14xi4q')return fail('Equipment Exchange is awaiting connection.',503);
+const view=url.searchParams.get('view')||'public';
+if(!me.id&&!maintenance&&(method!=='GET'||!['public','file'].includes(view)))return NS();
+const firms=me.id?await all(`SELECT c.id,json_extract(c.data,'$.name') name FROM companies c LEFT JOIN (${CMJ}) ON m.company_id=c.id AND m.user_id=?1 AND m.removed_at IS NULL WHERE COALESCE(s.role,m.role,CASE WHEN c.owner_id=?1 THEN 'owner' END) IN('owner','manager')`,me.id):[];
+let target=null;
+if(body.action==='delegate'&&body.username)target=(await one('SELECT user_id FROM profiles WHERE lower(username)=lower(?)',clean(body.username,80)))?.user_id||null;
+const path='/?mode=marketplace&exchange=mine';
+try{
+const result=await fetch(`https://${id}.c.websim.com/api/zenith-service`,{method:'POST',redirect:'manual',headers:{'content-type':'application/json','x-exchange-key':key},body:JSON.stringify({me:{id:me.id,admin:me.isAdmin,firms},target,method,view,params:Object.fromEntries(url.searchParams),body,maintenance})});
+if(result.status>=300&&result.status<400||result.status>=500)return fail('Equipment Exchange is temporarily unavailable.',503);
+if(!result.headers.get('content-type')?.includes('application/json'))return result.status===200?new Response(result.body,{headers:result.headers}):fail('Equipment Exchange is temporarily unavailable.',503);
+const data=await result.json();
+const events=data.delivery||[];
+delete data.delivery;
+if(events.length){
+const inserts=events.flatMap(e=>[q(OB+`?,?,'exchange',NULL,?,NULL,?,'pending',0,?)`,e.id,e.user,e.title,path,now()),
+...(e.email?[q(OB+`?,?,'owner_email',NULL,?,?,?,'pending',0,?)`,e.id+':mail',e.user,e.title,JSON.stringify({to:e.email,text:e.title+'. Open the Equipment Exchange: '+PUBLIC_BASE+path}),path,now())]:[])]);
+await ENV.DB.batch(inserts);
+await fetch(`https://${id}.c.websim.com/api/zenith-service`,{method:'POST',redirect:'manual',headers:{'content-type':'application/json','x-exchange-key':key},body:JSON.stringify({ack:events.map(e=>e.id)})}).catch(()=>null);
+later(deliverOutbox(12));
+}
+return Response.json(data,{status:result.status,headers:{'cache-control':'no-store'}});
+}catch(e){console.error('Equipment Exchange gateway:',e?.message);return fail('Equipment Exchange is temporarily unavailable.',503);}
+}
 async function coreRoute(request){
 const url=new URL(request.url);
 const path=url.pathname.replace(/\/+$/,'');
@@ -11241,6 +11268,7 @@ const me=ident(request);
 const body=m==='GET'||m==='DELETE'?{}:await request.json().catch(()=>({}));
 let p;
 const at=pattern=>(p=match(pattern,path));
+if(at('/api/zenith')&&['GET','POST'].includes(m))return zenithGateway(me,url,m,body);
 {const r=await lndRoute(me,m,url,body,at,()=>p);if(r!==undefined)return r;}
 {const r=await studioRoute(me,m,url,body,at,()=>p);if(r!==undefined)return r;}
 {const r=await ownerHubRoute(me,m,url,body,at,()=>p);if(r!==undefined)return r;}
@@ -11298,6 +11326,7 @@ await partnerTick(20).catch(()=>0);
 const affiliate=await affMaintenance().catch(e=>({error:affScrub(e)}));
 const matching=await mxTick().catch(e=>({error:String(e?.message||e)}));
 const tools=await toolsResync(false,5).catch(e=>({error:String(e?.message||e)}));
+await zenithGateway({id:null,isAdmin:false},url,'GET',{},true);
 await invalidateDirectory();
 return ok({success:true,...result,jobs,linkChecks:links.length,offTopicClosed:offTopic,feeds,ownerDigests:ownerDigestsSent,headStarts,plansChecked,affiliate,matching,tools});
 }

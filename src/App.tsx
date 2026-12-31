@@ -79,6 +79,7 @@ const TalentPage = lazy(() => import('./components/Career/TalentPage.tsx').then(
 const MentorshipPage = lazy(() => import('./components/Career/MentorshipPage.tsx').then(m => ({ default: m.MentorshipPage })));
 const InboxPage = lazy(() => import('./components/Career/InboxPage.tsx').then(m => ({ default: m.InboxPage })));
 const Marketplace = lazy(() => import('./components/Marketplace.tsx').then(m => ({ default: m.Marketplace })));
+const ExchangePage = lazy(() => import('./components/Exchange/ExchangePage.tsx').then(m => ({ default: m.ExchangePage })));
 const MarketItemPage = lazy(() => import('./components/MarketItemPage.tsx').then(m => ({ default: m.MarketItemPage })));
 const ListingPage = lazy(() => import('./components/Listings/ListingPage.tsx').then(m => ({ default: m.ListingPage })));
 const PinProofRoot = lazy(() => import('./components/features/pinproof/PinProofRoot.tsx').then(m => ({ default: m.PinProofRoot })));
@@ -686,7 +687,7 @@ const App: React.FC = () => {
     } else if (viewMode === 'inbox') {
         seoTitle = 'Inbox';
     } else if (viewMode === 'marketplace') {
-        seoTitle = 'Surveying Equipment Marketplace';
+        seoTitle = new URLSearchParams(routeSearch).has('exchange') ? 'A to Zenith Equipment Exchange' : 'Surveying Equipment Marketplace';
     } else if (viewMode === 'pinproof') {
         seoTitle = 'PinProof';
     } else if (viewMode === 'boundary-analysis') {
@@ -857,7 +858,9 @@ const App: React.FC = () => {
                     )}
                     {viewMode === 'marketplace' && (slug
                         ? (slug.startsWith('lst-') ? <ListingPage slug={slug} user={user} onSignIn={() => askSignIn()} /> : <MarketItemPage slug={slug} />)
-                        : <Marketplace user={user} onSignIn={() => askSignIn()} />)}
+                        : new URLSearchParams(routeSearch).has('exchange')
+                            ? <ExchangePage user={user} authLoading={authLoading} onSignIn={() => askSignIn()} search={routeSearch} />
+                            : <Marketplace user={user} onSignIn={() => askSignIn()} />)}
                     {viewMode === 'mentorship' && <MentorshipPage user={user} isLoading={authLoading} onSignIn={() => askSignIn()} />}
                     {viewMode === 'pinproof' && (
                         <SignInGate user={user} loading={authLoading} title="PinProof" reason="Sign in to claim properties, request surveys and keep your survey records in one place." onSignIn={() => askSignIn()}>

@@ -12,6 +12,7 @@ import { ReviewsTab } from './ReviewsTab.tsx';
 import { TalentDesk } from './TalentDesk.tsx';
 import { CrewSection } from './CrewSection.tsx';
 import { RelocationDefault } from './RelocationDefault.tsx';
+import { ExchangeSummary } from '../Exchange/ExchangeSummary.tsx';
 import { TeamInvitations } from '../Employer/FirmManagement.tsx';
 import type { HubTab } from '../Employer/EmployerDashboard.tsx';
 import { loadCompany } from '../../services/database.ts';
@@ -193,6 +194,7 @@ const FirmWorkspace: React.FC<{ firmId: string; tab: string | null; view: string
           <ActivationCard ws={ws} reload={load} goTo={setTab} />
           {staff && <OwnerHome firmId={o.id} caps={ws.access.caps} goTo={goTo} />}
           {staff && ws.access.caps.includes('stats') && <Legacy firmId={o.id} section="overview" goTo={goTo} />}
+          {['owner', 'manager'].includes(ws.access.role || '') && <ExchangeSummary firm={o.id} />}
         </div>}
         {active === 'leads' && <LeadsTab key={leadsView || 'pipeline'} ws={ws} view={leadsView as any}
           extraSettings={<p className="text-sm text-gray-400">Email alerts, the weekly summary and your automatic first reply are on <button type="button" className="underline text-brand-accent" onClick={() => goTo('home')}>Home</button>.</p>}
