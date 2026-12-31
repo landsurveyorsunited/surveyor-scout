@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback, useEffect } from 'react';
 import { companies as initialCompanies, COMPANIES_EVENT } from '../services/database.ts';
 import { Company, Location } from '../types.ts';
 import { haversineDistance } from '../utils/haversine.ts';
-import { favoritesService } from '../services/favoritesService.ts';
+import { favoritesService, FAVORITES_EVENT } from '../services/favoritesService.ts';
 import { onUserDataChange } from '../services/userSync.ts';
 import { searchService } from '../services/searchService.ts';
 import { companyService } from '../services/companyService.ts';
@@ -211,7 +211,10 @@ export const useSurveyors = (favoritesRoute = false) => {
 
   useEffect(() => {
     setFavoriteIds(favoritesService.getFavorites());
-    return onUserDataChange('surveyorScoutFavorites', () => setFavoriteIds(favoritesService.getFavorites()));
+    const sync = () => setFavoriteIds(favoritesService.getFavorites());
+    window.addEventListener(FAVORITES_EVENT, sync);
+    const off = onUserDataChange('surveyorScoutFavorites', sync);
+    return () => { off(); window.removeEventListener(FAVORITES_EVENT, sync); };
   }, []);
 
   const cleanSearch = validators.sanitizeSearchQuery(searchTerm);

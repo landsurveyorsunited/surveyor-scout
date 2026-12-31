@@ -27,6 +27,7 @@ const TrustVerificationWizard = lazy(() => import('./components/TrustVerificatio
 import { companies as allCompaniesData } from './services/database.ts';
 import { useJobAlerts } from './hooks/useJobAlerts.ts';
 import { companyService } from './services/companyService.ts';
+import { listedFavorites } from './services/favoritesService.ts';
 const JobMap = lazy(() => import('./components/JobMap.tsx').then(m => ({ default: m.JobMap })));
 import { FooterNav } from './components/FooterNav.tsx';
 import { useBreakpoint, getBreakpoint } from './hooks/useBreakpoint.ts';
@@ -52,6 +53,7 @@ const OnboardingWizard = lazy(() => import('./components/Org/OnboardingWizard.ts
 const JobEditor = lazy(() => import('./components/Jobs/JobEditor.tsx').then(m => ({ default: m.JobEditor })));
 const PropertySearch = lazy(() => import('./components/Directory/PropertySearch.tsx').then(m => ({ default: m.PropertySearch })));
 const MyRequests = lazy(() => import('./components/Directory/MyRequests.tsx').then(m => ({ default: m.MyRequests })));
+const SavedPage = lazy(() => import('./components/Saved/SavedPage.tsx').then(m => ({ default: m.SavedPage })));
 const SeekerHub = lazy(() => import('./components/Seeker/SeekerHub.tsx').then(m => ({ default: m.SeekerHub })));
 const OrgDashboard = lazy(() => import('./components/Org/OrgDashboard.tsx').then(m => ({ default: m.OrgDashboard })));
 const EmployerDashboard = lazy(() => import('./components/Employer/EmployerDashboard.tsx').then(m => ({ default: m.EmployerDashboard })));
@@ -124,7 +126,8 @@ const App: React.FC = () => {
         () => readScoutRoute(location.pathname, routeSearch),
         [location.pathname, routeSearch]
     );
-    const directoryActive = viewMode === 'directory' || viewMode === 'favorites';
+    // Saved (/my-favorites) has its own page; the directory only filters to saved firms when asked.
+    const directoryActive = viewMode === 'directory';
     const [directoryVisited, setDirectoryVisited] = useState(directoryActive);
     const [lastDirectoryScope, setLastDirectoryScope] = useState(viewMode);
     const [directoryRequestFinished, setDirectoryRequestFinished] = useState(isDirectoryLoaded);
@@ -291,7 +294,9 @@ const App: React.FC = () => {
         hasMore,
         isOffline: surveyorsOffline,
         isUsingOfflineCache: surveyorsUsingCache
-    } = useSurveyors((directoryActive ? viewMode : lastDirectoryScope) === 'favorites');
+    } = useSurveyors(false);
+    // Counts leave out saved firms that are no longer listed (the Saved page offers to remove them).
+    const savedFirmCount = useMemo(() => directoryRequestFinished ? listedFavorites(favoriteIds, baseCompanies, true).listed.length : favoriteIds.length, [favoriteIds, baseCompanies, directoryRequestFinished]);
     const { user, logout, updateUser, isLoading: authLoading, isAdmin, realIsAdmin, viewAsRole } = useAuth();
     useEffect(() => { if (!authLoading) attachWatchlistUser(user?.id ?? null); }, [user?.id, authLoading]);
     useEffect(() => {
@@ -771,7 +776,7 @@ const App: React.FC = () => {
                 ownsFirm={ownsFirm}
                 accessibilitySettings={accessibilitySettings}
                 onAccessibilityChange={setAccessibilitySettings}
-                favoriteCount={favoriteIds.length}
+                favoriteCount={savedFirmCount}
                 inboxCount={inboxCount}
                 onInstallApp={installPrompt ? () => { installPrompt.prompt(); installPrompt.userChoice.finally(() => setInstallPrompt(null)); } : undefined}
             />
@@ -793,6 +798,8 @@ const App: React.FC = () => {
                         )} />}
                     {viewMode === 'post-job' && <JobEditor user={user} authLoading={authLoading} onSignIn={() => askSignIn()} />}
                     {viewMode === 'property-search' && <PropertySearch onSignIn={() => askSignIn()} signedIn={!!user} />}
+                    {viewMode === 'favorites' && <SavedPage user={user} authLoading={authLoading} onSignIn={() => askSignIn()} companies={baseCompanies}
+                        directoryLoaded={directoryRequestFinished} favoriteIds={favoriteIds} toggleFavorite={toggleFavorite} />}
                     {viewMode === 'my-requests' && <MyRequests user={user} authLoading={authLoading} onSignIn={() => askSignIn()} />}
                     {viewMode === 'seeker-hub' && <SeekerHub user={user} authLoading={authLoading} onSignIn={() => askSignIn()} />}
                     {viewMode === 'employer-dashboard' && (
@@ -1051,7 +1058,7 @@ const App: React.FC = () => {
                                         setShowFavoritesOnly(val);
                                     }
                                 }}
-                                favoriteCount={favoriteIds.length}
+                                favoriteCount={savedFirmCount}
                                 isOpen={isFilterSidebarOpen}
                                 onCloseMobile={() => setIsFilterSidebarOpen(false)}
                                 onOpen={() => setIsFilterSidebarOpen(true)}
@@ -1191,7 +1198,7 @@ const App: React.FC = () => {
 
 
 
-            <FooterNav {...{ viewMode, mobileView, onViewModeChange: setViewMode, onMobileViewChange: setMobileView, onDashboardClick: () => setIsDashboardModalOpen(true), favoriteCount: favoriteIds.length, isOwner: isCompanyOwner(user, ownsFirm) }} />
+            <FooterNav {...{ viewMode, mobileView, onViewModeChange: setViewMode, onMobileViewChange: setMobileView, onDashboardClick: () => setIsDashboardModalOpen(true), favoriteCount: savedFirmCount, isOwner: isCompanyOwner(user, ownsFirm) }} />
             
             <Footer />
 

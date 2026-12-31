@@ -7,6 +7,7 @@ import { PublicProfilesSection } from './PublicProfilesSection.tsx';
 
 interface Keys {
   resendKeySet:boolean;emailFrom:string;schedulerKeySet:boolean;profileBase:string;
+  schedulerDeployedAt: string | null; cfAccountId: string; schedulerLastRun?: string | null;
   stripeKeySet: boolean; stripeKeyHint: string; stripeWebhookSet: boolean; proPrice: number; featuredPrice: number; platformFeePct: number;
   twilioSid: string; twilioTokenSet: boolean; twilioFrom: string;
   mapsKey: string; aiProvider: string; aiModel: string; aiKeySet: boolean; aiKeyHint: string;
@@ -37,11 +38,15 @@ export const ApiKeysPanel: React.FC = () => {
   const [resendKey,setResendKey]=useState('');
   const [emailFrom,setEmailFrom]=useState('');
   const [schedulerKey,setSchedulerKey]=useState('');
+  const [cfAccount,setCfAccount]=useState('');
+  const [cfToken,setCfToken]=useState('');
+  const [lastRun,setLastRun]=useState<string|null>(null);
 
   const load = (k: Keys) => {
     setKeys(k); setMapsKey(k.mapsKey); setProvider(k.aiProvider); setModel(k.aiModel); setAiKey('');
     setCornerMode(k.cornerButtonMode); setPassportUrl(k.passportUrl);
     setEmailFrom(k.emailFrom||'');setResendKey('');setSchedulerKey('');
+    setCfAccount(k.cfAccountId||'');setCfToken('');if(k.schedulerLastRun!==undefined)setLastRun(k.schedulerLastRun);
     setCornerConfig(k.cornerButtonMode, k.passportUrl); // this page follows the saved setting right away
   };
 
@@ -55,6 +60,17 @@ export const ApiKeysPanel: React.FC = () => {
       load(await api<Keys>('/api/admin/keys', { method: 'PUT', body }));
       showToast(done, 'success');
     } catch (e: any) { showToast(e.message, 'error'); } finally { setBusy(false); }
+  };
+
+  /** Uploads ops/maintenance-worker.js to the owner's Cloudflare account. The token is used once and never saved. */
+  const deployScheduler = async () => {
+    setBusy(true);
+    try {
+      const r = await fetch('/ops/maintenance-worker.js', { cache: 'no-store' });
+      if (!r.ok) throw new Error('Could not read ops/maintenance-worker.js.');
+      load(await api<Keys>('/api/admin/scheduler/deploy', { body: { accountId: cfAccount.trim(), apiToken: cfToken.trim(), script: await r.text() } }));
+      showToast('Scheduler deployed. It runs every five minutes.', 'success');
+    } catch (e: any) { showToast(e.message, 'error'); setCfToken(''); } finally { setBusy(false); }
   };
 
   const testAi = async () => {
@@ -92,6 +108,17 @@ export const ApiKeysPanel: React.FC = () => {
         <input className={input} aria-label="Scheduler secret" type="password" value={schedulerKey} onChange={e=>setSchedulerKey(e.target.value)} placeholder={keys.schedulerKeySet?'Scheduler key saved · paste to replace':'Random secret, at least 20 characters'} autoComplete="off"/>
         <button className={`${btn} bg-brand-accent text-black`} disabled={busy||schedulerKey.length<20} onClick={()=>save({schedulerKey},'Scheduler key saved.')}>Save scheduler key</button>
         <button className={`${btn} ml-2 bg-gray-800 text-white`} disabled={busy} onClick={async()=>{setBusy(true);try{await api('/api/maintenance/run',{body:{}});showToast('Maintenance pass completed.','success');}catch(e:any){showToast(e.message,'error');}finally{setBusy(false);}}}>Run maintenance now</button>
+        <div className="mt-3 p-3 rounded-lg border border-gray-800 space-y-2">
+          <p className="text-xs font-bold text-gray-200">Deploy to Cloudflare</p>
+          <p className="text-xs text-gray-400">
+            {keys.schedulerDeployedAt ? `Deployed ${new Date(keys.schedulerDeployedAt).toLocaleString()}` : 'Not deployed from here yet'}
+            {' · '}{lastRun ? `last scheduled run ${new Date(lastRun).toLocaleString()}` : 'no scheduled run yet'}
+            . Deploying again replaces the worker. Do it again after changing the scheduler key.
+          </p>
+          <input className={input} aria-label="Cloudflare account ID" value={cfAccount} onChange={e=>setCfAccount(e.target.value)} placeholder="Cloudflare account ID (32 characters)" spellCheck={false} autoComplete="off"/>
+          <input className={input} aria-label="Cloudflare API token" type="password" value={cfToken} onChange={e=>setCfToken(e.target.value)} placeholder="API token with Workers Scripts: Edit (used once, not saved)" autoComplete="off"/>
+          <button className={`${btn} bg-brand-accent text-black`} disabled={busy||!/^[a-f0-9]{32}$/.test(cfAccount.trim())||cfToken.trim().length<30} onClick={deployScheduler}>{keys.schedulerDeployedAt?'Redeploy scheduler':'Deploy scheduler'}</button>
+        </div>
       </section>
       <section className="mb-8 space-y-2">
         <h4 className="text-sm font-bold text-gray-200">Google Maps</h4>

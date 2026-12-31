@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { validateDirImport, DIR_STATES, DIR_SERVICE_LABELS } from '../server.js';
+import { DIR_STATES, DIR_SERVICE_LABELS } from '../server.js';
+import { validateDirImport } from '../src/utils/dirImportContract.js';
 import { DIR_SHEETS, SHEET_ENUMS, SHEET_STATES, SHEET_SERVICE_CODES, templateSheets, sheetsToImport } from '../src/utils/dirSheet.js';
 
 const T = '2027-01-10T15:00:00Z';

@@ -26,7 +26,7 @@ const IssueList: React.FC<{ issues: Issue[]; tone: 'error' | 'warn' }> = ({ issu
 
 const ValidationResult: React.FC<{ v: Validation }> = ({ v }) => (
   <div className="space-y-3 rounded-lg border border-gray-800 bg-gray-900/60 p-3">
-    {v.valid ? <Notice tone="success">No errors{v.counts ? ` · ${v.counts.companies.toLocaleString()} firms` : ''}.</Notice>
+    {v.valid ? <Notice tone="success">No errors{v.counts ? ` · ${v.counts.companies.toLocaleString()} firms` : ''}.{v.parts ? ` It will be staged as ${v.parts.length} batches of up to 150 firms (${v.parts[0]} … ${v.parts[v.parts.length - 1]}); plan and commit each one.` : ''}</Notice>
       : <Notice tone="error">{v.errorCount.toLocaleString()} error{v.errorCount === 1 ? '' : 's'}{v.errors.length < v.errorCount ? ` (showing ${v.errors.length})` : ''}. Nothing can be staged until they are fixed.</Notice>}
     {v.errors.length > 0 && <IssueList issues={v.errors} tone="error" />}
     {v.warnings?.length > 0 && <div><p className="text-xs font-bold text-amber-200 mb-1">{v.warnings.length} warning{v.warnings.length > 1 ? 's' : ''}</p><IssueList issues={v.warnings} tone="warn" /></div>}
@@ -44,6 +44,7 @@ export const DirBatches: React.FC<{ confirmAction: (c: any) => void; onDataChang
   const [pasted, setPasted] = useState(initialText);
   const [validation, setValidation] = useState<Validation | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
   const [listPublic, setListPublic] = useState(true);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error' | 'warn'; text: string } | null>(null);
 
@@ -84,15 +85,17 @@ export const DirBatches: React.FC<{ confirmAction: (c: any) => void; onDataChang
     if (payload === undefined) return;
     setBusy(true);
     try {
-      const r = await dirImport.stage(payload, listPublic);
-      setMsg({ tone: r.reused ? 'warn' : 'success', text: r.reused ? 'This exact batch was staged before. Opened it.' : 'Batch staged. Plan it next.' });
+      const r = await dirImport.stage(payload, listPublic, (done, total) => setProgress(`Staged ${done} of ${total}…`));
+      setMsg({ tone: r.reused ? 'warn' : 'success', text: r.parts
+        ? (r.reused ? `This file was staged before as ${r.parts} batches. Opened the first.` : `Staged as ${r.parts} batches. Opened the first; plan and commit each one from the list below.`)
+        : (r.reused ? 'This exact batch was staged before. Opened it.' : 'Batch staged. Plan it next.') });
       setValidation(null); clearFile(); setPasted('');
       setOpenId(r.batch.id);
       await refresh();
     } catch (e: any) {
       if (e?.status === 422 && e.details?.errors) setValidation({ valid: false, errors: e.details.errors, errorCount: e.details.errorCount ?? e.details.errors.length, warnings: e.details.warnings || [] });
       setMsg({ tone: 'error', text: errText(e) });
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setProgress(''); }
   };
 
   /** The detail did something: the list status is stale and the staging message no longer applies. */
@@ -123,7 +126,7 @@ export const DirBatches: React.FC<{ confirmAction: (c: any) => void; onDataChang
           </label>
           <div className={`flex flex-wrap gap-2 ${cardActions}`}>
             <button onClick={check} disabled={busy || !(fileText || pasted.trim())} className={btnSecondary}>{busy ? 'Working…' : 'Check'}</button>
-            <button onClick={stage} disabled={busy || !(fileText || pasted.trim()) || (validation ? !validation.valid : false)} className={btnPrimary}>Stage batch</button>
+            <button onClick={stage} disabled={busy || !(fileText || pasted.trim()) || (validation ? !validation.valid : false)} className={btnPrimary}>{progress || (validation?.parts ? `Stage ${validation.parts.length} batches` : 'Stage batch')}</button>
           </div>
           {msg && <div aria-live="polite"><Notice tone={msg.tone}>{msg.text}</Notice></div>}
           {validation && <ValidationResult v={validation} />}

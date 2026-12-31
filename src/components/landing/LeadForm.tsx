@@ -36,7 +36,7 @@ export const LeadForm: React.FC<LeadFormProps> = ({ source, projectType, default
   const [f, setF] = useState({ name: '', email: '', phone: '', place: defaults?.zip || defaults?.city || '', state: defaults?.state || '', timing: 'two_weeks', message: '', consent: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [done, setDone] = useState<null | { text: string; q: string }>(null);
+  const [done, setDone] = useState<null | { text: string; q: string; sent: boolean }>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setF({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value });
 
@@ -55,10 +55,8 @@ export const LeadForm: React.FC<LeadFormProps> = ({ source, projectType, default
       const q = zip || (city ? `${city}, ${f.state}` : f.state);
       const text = r.scout
         ? `Request ${r.scout.reference} went to ${r.scout.firmsAlerted} nearby firm${r.scout.firmsAlerted === 1 ? '' : 's'}. You'll hear when one claims it.`
-        : r.signedIn
-          ? (r.note ? `We saved your request. ${r.note}` : 'We saved your request and will match it with a local surveyor.')
-          : 'Thanks! We saved your request and a local surveyor will be in touch.';
-      setDone({ text, q });
+        : r.note ? `We saved your request, but it wasn't sent to firms: ${r.note}` : 'We saved your request. Our team will review it and match it with a local surveyor.';
+      setDone({ text, q, sent: !!r.scout });
     } catch (err: any) {
       setError(err?.message || 'Could not send. Try again.');
     } finally {
@@ -70,7 +68,7 @@ export const LeadForm: React.FC<LeadFormProps> = ({ source, projectType, default
     return (
       <div className={`rounded-xl border p-5 ${t.ok}`} role="status">
         <p className="font-semibold">{done.text}</p>
-        {!signedIn && <p className={`mt-2 text-sm ${t.muted}`}>Want to track replies? <button type="button" onClick={onSignIn} className="underline font-semibold">Sign in</button> and send it again from your account.</p>}
+        {!signedIn && !done.sent && <p className={`mt-2 text-sm ${t.muted}`}>Want to track replies? <button type="button" onClick={onSignIn} className="underline font-semibold">Sign in</button> and send it again from your account.</p>}
         {onContinue && <button type="button" onClick={() => onContinue(done.q)} className={`mt-4 h-11 px-5 rounded-lg font-bold ${t.button}`}>{continueLabel || 'See surveyors near you'}</button>}
       </div>
     );

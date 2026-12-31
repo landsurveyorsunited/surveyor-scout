@@ -3,6 +3,26 @@ import { MapPin, Calendar, Clock, FileText, CheckCircle2, ShieldCheck, ArrowRigh
 import { SurveyLeadRequest } from '../../../types/pinproof.ts';
 import { geocodeAddress } from '../../../utils/googleMapsLoader.ts';
 import { useAuth } from '../../../hooks/useAuth.ts';
+import { directoryV2 } from '../../../services/directoryV2.ts';
+
+// PinProof wording → the directory's project and timing keys (server.js PROPERTY_PROJECTS, INQUIRY_TIMINGS).
+const SCOUT_PROJECT: Record<string, string> = {
+  'Install a Fence': 'fence', 'Build an Addition': 'fence', 'Add a Pool': 'build', 'Add a Shed or Accessory Structure': 'build',
+  'Improve a Driveway': 'boundary', 'Landscape Near Boundary': 'boundary', 'Resolve a Neighbor Concern': 'dispute',
+  'Buy or Sell Property': 'purchase', 'Locate Corners / Pins': 'boundary', 'Review an Easement': 'boundary',
+  'Subdivide or Combine': 'split', 'Begin Construction': 'construction', 'Replace a Lost Survey': 'boundary', Other: 'not_sure',
+};
+const SCOUT_TIMING: Record<string, string> = {
+  'Immediate / Active Dispute': 'asap', 'Within 30 Days': 'one_month', 'Within 90 Days': 'three_months', 'Flexible / Planning': 'flexible',
+};
+// "123 Main St, Austin, TX 78759" → street, city, state, ZIP. The server geocodes from city/ZIP and state.
+function parseAddress(a: string) {
+  const parts = a.split(',').map((x) => x.trim()).filter((x) => x && !/^(usa?|united states)$/i.test(x));
+  const tail = parts[parts.length - 1] || '';
+  const m = tail.match(/^([A-Za-z]{2})\.?\s*(\d{5})?(?:-\d{4})?$/);
+  if (!m) return { street: a, city: '', state: '', zip: (a.match(/\b(\d{5})(?:-\d{4})?\s*$/) || [])[1] || '' };
+  return { street: parts.slice(0, -2).join(', '), city: parts.length > 1 ? parts[parts.length - 2] : '', state: m[1].toUpperCase(), zip: m[2] || '' };
+}
 
 interface PinProofSurveyRequestProps {
   initialAddress?: string;
@@ -39,6 +59,9 @@ export const PinProofSurveyRequest: React.FC<PinProofSurveyRequestProps> = ({
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [submitting, setSubmitting] = useState(false);
   const [submittedRequest, setSubmittedRequest] = useState<boolean>(false);
+  const [sendToFirms, setSendToFirms] = useState(true);
+  const [sent, setSent] = useState<null | { reference: string; firms: number }>(null);
+  const [sendError, setSendError] = useState('');
 
   // Form State
   const [projectType, setProjectType] = useState<SurveyLeadRequest['projectType']>('Install a Fence');
@@ -98,6 +121,28 @@ export const PinProofSurveyRequest: React.FC<PinProofSurveyRequestProps> = ({
         status: 'new'
       });
       setSubmittedRequest(true);
+      if (sendToFirms) {
+        try {
+          const details = [
+            projectDescription.trim() || projectType,
+            knownConcerns.trim() && `Boundary concerns: ${knownConcerns.trim()}`,
+            accessConditions.trim() && `Site access: ${accessConditions.trim()}`,
+            hasDeedOrPlat && 'I have a deed, plat or prior survey to share.',
+            `Relationship to property: ${relationship}. Sent from PinProof.`,
+          ].filter(Boolean).join('\n');
+          const r = await directoryV2.sendScoutRequest({
+            idempotencyKey: `pinproof-${user?.id || ''}-${Date.now()}`,
+            projectType: SCOUT_PROJECT[projectType] || 'not_sure',
+            timing: SCOUT_TIMING[timeline] || 'flexible',
+            site: parseAddress(address),
+            contact: { name, email, phone, preferred: 'email' },
+            message: details,
+          });
+          setSent({ reference: r.request.reference, firms: r.request.firmsAlerted });
+        } catch (err) {
+          setSendError((err as Error).message || 'It could not be sent to firms.');
+        }
+      }
     } catch (err) {
       console.error('Failed to submit survey request:', err);
       setError((err as Error).message || 'Your request could not be saved. Please try again.');
@@ -131,9 +176,13 @@ export const PinProofSurveyRequest: React.FC<PinProofSurveyRequestProps> = ({
         </div>
 
         <div className="space-y-2">
-          <h2 className="text-2xl font-bold text-white">Survey request saved</h2>
+          <h2 className="text-2xl font-bold text-white">{sent ? 'Survey request sent' : 'Survey request saved'}</h2>
           <p className="text-sm text-gray-400">
-            It's saved to your PinProof workspace only. No surveyor has been sent this request or your contact details. To get a quote, contact firms near this address from the Directory.
+            {sent
+              ? `Request ${sent.reference} went to ${sent.firms} licensed surveying firm${sent.firms === 1 ? '' : 's'} near this address, and a copy is saved in your PinProof workspace. You'll be notified when a firm claims it; follow it under My requests.`
+              : sendError
+                ? `It's saved to your PinProof workspace, but it wasn't sent to any firm: ${sendError}`
+                : "It's saved to your PinProof workspace only. No surveyor has been sent this request or your contact details."}
           </p>
         </div>
 
@@ -162,7 +211,7 @@ export const PinProofSurveyRequest: React.FC<PinProofSurveyRequestProps> = ({
         </button>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Request a Boundary Survey</h1>
         <p className="text-xs sm:text-sm text-gray-400 mt-1">
-          Record your property and goals in your PinProof workspace. This doesn't send anything to surveyors; use it to prepare before contacting firms from the Directory.
+          Save your property and goals to your PinProof workspace and send them to licensed surveying firms near the address.
         </p>
       </div>
 
@@ -384,7 +433,7 @@ export const PinProofSurveyRequest: React.FC<PinProofSurveyRequestProps> = ({
           <div className="space-y-4">
             <div>
               <h3 className="text-base font-bold text-white">Your Contact Information</h3>
-              <p className="text-xs text-gray-400">Kept with this request in your workspace so it's ready when you contact a firm.</p>
+              <p className="text-xs text-gray-400">Saved with this request in your workspace, and shared with the firms it's sent to.</p>
             </div>
 
             <div className="space-y-3">
@@ -442,10 +491,11 @@ export const PinProofSurveyRequest: React.FC<PinProofSurveyRequestProps> = ({
             </div>
 
             <div className="p-3 rounded-xl bg-gray-950 border border-gray-800 text-xs text-gray-400 space-y-1">
-              <div className="font-semibold text-gray-300">Privacy:</div>
-              <p>
-                Saving this request doesn't share your details with any surveyor. They're only sent when you contact a firm yourself.
-              </p>
+              <label className="flex items-start gap-2 cursor-pointer text-gray-300">
+                <input type="checkbox" checked={sendToFirms} onChange={(e) => setSendToFirms(e.target.checked)} className="mt-0.5 rounded border-gray-700 text-brand-accent focus:ring-brand-accent" />
+                <span>Send this request to licensed surveying firms near this address. They'll get your name, contact details and project description, and the first to claim it will contact you.</span>
+              </label>
+              {!sendToFirms && <p>Only saved to your workspace. No surveyor will see it.</p>}
             </div>
 
             <div className="pt-4 flex justify-between">
@@ -462,7 +512,7 @@ export const PinProofSurveyRequest: React.FC<PinProofSurveyRequestProps> = ({
                 disabled={submitting || !name || !email}
                 className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-emerald-950"
               >
-                {submitting ? 'Saving...' : 'Save Survey Request'}
+                {submitting ? (sendToFirms ? 'Sending...' : 'Saving...') : sendToFirms ? 'Send Survey Request' : 'Save Survey Request'}
                 <CheckCircle2 className="w-4 h-4" />
               </button>
             </div>

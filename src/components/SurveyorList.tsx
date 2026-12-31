@@ -1,4 +1,5 @@
 import { scoutShareLink } from '../utils/scoutRoutes.ts';
+import { Link } from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
 import Badge from './Badge.tsx';
 import { Company, Location, User } from '../types.ts';
@@ -222,7 +223,7 @@ const SurveyorCard: React.FC<{
             type="button"
             onClick={handleFavoriteClick}
             className="min-h-[36px] min-w-[36px] flex items-center justify-center text-yellow-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent rounded-full"
-            aria-label={isFavorite ? `Remove ${company.name} from favorites` : `Add ${company.name} to favorites`}
+            aria-label={isFavorite ? `Remove ${company.name} from Saved` : `Save ${company.name}`}
           >
             {isFavorite ? <StarIcon className="w-5 h-5" aria-hidden="true" /> : <StarOutlineIcon className="w-5 h-5" aria-hidden="true" />}
           </button>
@@ -300,7 +301,7 @@ const SurveyorCard: React.FC<{
             type="button"
             onClick={handleFavoriteClick}
             className="min-h-[40px] min-w-[40px] flex items-center justify-center text-yellow-400 hover:text-yellow-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent rounded-full -mr-1.5"
-            aria-label={isFavorite ? `Remove ${company.name} from favorites` : `Add ${company.name} to favorites`}
+            aria-label={isFavorite ? `Remove ${company.name} from Saved` : `Save ${company.name}`}
           >
             {isFavorite ? <StarIcon className="w-5 h-5" aria-hidden="true" /> : <StarOutlineIcon className="w-5 h-5" aria-hidden="true" />}
           </button>
@@ -980,7 +981,7 @@ export const SurveyorList: React.FC<SurveyorListProps> = ({
             }`}
           >
             <StarIcon className={`w-3.5 h-3.5 ${showFavoritesOnly ? 'text-black' : 'text-yellow-400'}`} />
-            <span>Favorites {favoriteIds.length > 0 ? `(${favoriteIds.length})` : ''}</span>
+            <span>Saved {favoriteIds.length > 0 ? `(${favoriteIds.length})` : ''}</span>
           </button>
 
           <button
@@ -1066,12 +1067,9 @@ export const SurveyorList: React.FC<SurveyorListProps> = ({
               </div>
               <div className="min-w-0">
                 <h2 className="text-white font-black text-base flex items-center gap-2">
-                  <span>Saved Surveyors</span>
-                  <span className="text-xs bg-yellow-400 text-black px-2 py-0.5 rounded-md font-bold tabular-nums">
-                    {favoriteIds.length}
-                  </span>
+                  <span>Saved firms only</span>
                 </h2>
-                <p className="text-xs text-gray-300 truncate">Your bookmarked firms for quick contact and quotes.</p>
+                <p className="text-xs text-gray-300 truncate">Notes, quotes and sharing are on the <Link to="/my-favorites" className="underline text-brand-accent">Saved page</Link>.</p>
               </div>
             </div>
             <button
@@ -1091,9 +1089,9 @@ export const SurveyorList: React.FC<SurveyorListProps> = ({
             <div className="w-14 h-14 mx-auto rounded-full bg-yellow-500/10 border border-yellow-500/30 flex items-center justify-center text-yellow-400 mb-3">
               <StarOutlineIcon className="w-8 h-8" />
             </div>
-            <h3 className="text-white font-black text-lg mb-1.5">No Saved Surveyors Yet</h3>
+            <h3 className="text-white font-black text-lg mb-1.5">{favoriteIds.length ? 'No saved firm matches these filters' : 'No saved firms yet'}</h3>
             <p className="text-gray-400 text-xs sm:text-sm max-w-md mx-auto mb-5 leading-relaxed">
-              Tap the star icon on any surveying firm to save them for quick access and direct contact.
+              {favoriteIds.length ? 'Clear the other filters to see all your saved firms.' : 'Tap the star on any surveying firm to save it.'}
             </p>
             <button
               type="button"

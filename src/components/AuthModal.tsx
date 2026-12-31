@@ -9,6 +9,7 @@ import { suggestedRole, hasSuggestedRole } from '../services/door.ts';
 import { StateMultiSelect } from './Landing/StateSelect.tsx';
 import { FIRM_ROLES } from '../data/onboarding.ts';
 import { LsuSignIn } from './LsuSignIn.tsx';
+import { OFF_WEBSIM, WEBSIM_APP } from '../services/authService.ts';
 
 interface AuthModalProps {
   onClose: () => void;
@@ -285,7 +286,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, reason, fromLsu }
                   : reason || 'Sign in to claim your firm, post jobs, apply or leave a review.'}
               </p>
             </div>
-            <div className="flex gap-2">
+            {OFF_WEBSIM ? (
+              <>
+                <p className="text-sm text-gray-400">Accounts live on Surveyor Scout's websim app. Continue there to sign in; you'll come back to this page's search or listing.</p>
+                <a href={`${WEBSIM_APP}${window.location.search}`}
+                  className="w-full inline-flex items-center justify-center min-h-[44px] bg-brand-accent text-black font-bold rounded-xl hover:bg-orange-400 transition-colors">
+                  Continue to sign in
+                </a>
+              </>
+            ) : <div className="flex gap-2">
               <a
                 href="https://websim.com"
                 target="_blank"
@@ -301,7 +310,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, reason, fromLsu }
               >
                 I've signed in
               </button>
-            </div>
+            </div>}
             {!fromLsu && (
               <>
                 <div className="h-px bg-white/10" aria-hidden="true" />

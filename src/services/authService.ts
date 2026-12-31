@@ -4,6 +4,11 @@ import { session } from './session.ts';
 
 type Unsubscribe = () => void;
 
+/** The websim-hosted app; sign-in only works there. */
+export const WEBSIM_APP = 'https://websim.com/p/h7eggk0pal4mop14xi4q/';
+/** True on www.surveyorscout.com and Vercel previews, where every visitor is signed out. */
+export const OFF_WEBSIM = typeof window !== 'undefined' && /(^|\.)surveyorscout\.com$|\.vercel\.app$/i.test(window.location.hostname);
+
 export class AuthRequiredError extends Error {
   reason: 'not_signed_in' | 'needs_profile';
   constructor(reason: 'not_signed_in' | 'needs_profile') {
@@ -28,6 +33,12 @@ export const authService = {
   login: async (): Promise<User> => {
     const s = await session.refresh();
     if (s.user) return s.user;
+    // On the public domain (Vercel) requests carry no websim identity, so sign-in can't happen here.
+    // Continue on the websim-hosted app, where the websim account works, keeping the page's query.
+    if (!s.websimUsername && OFF_WEBSIM) {
+      window.location.href = `${WEBSIM_APP}${window.location.search}`;
+      return new Promise<User>(() => {});
+    }
     throw new AuthRequiredError(s.websimUsername ? 'needs_profile' : 'not_signed_in');
   },
 

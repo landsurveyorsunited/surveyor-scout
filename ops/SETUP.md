@@ -17,6 +17,17 @@ This runtime has no built-in scheduler. The importer no longer runs on directory
 Deploy `maintenance-worker.js` separately to a Cloudflare account using the accompanying
 `wrangler.toml`, or configure an existing scheduler to make the same HTTPS request every five minutes.
 
+**From Admin (no command line):** Admin → API keys → Scheduled maintenance → **Deploy to Cloudflare**.
+1. Cloudflare dashboard → Workers & Pages: copy the **Account ID** (right side of the page).
+2. My Profile → API Tokens → Create Token → **Edit Cloudflare Workers** template (or a custom token with
+   Account → Workers Scripts → Edit), limited to that account. Copy it; it is shown once.
+3. Paste both and press **Deploy scheduler**. The server uploads `ops/maintenance-worker.js` as the worker
+   `surveyor-scout-maintenance` with `SITE_ORIGIN` and `MAINTENANCE_KEY` as secrets, and sets the `*/5 * * * *` cron.
+   It creates the scheduler key if none is saved. The token is used for this one request and never stored.
+4. Within five minutes, "last scheduled run" in the same box shows a time. Redeploy after changing the scheduler key.
+   You can delete the token in Cloudflare afterwards; the worker keeps running.
+
+**With Wrangler instead:**
 1. Generate a long random secret and save it under Admin → API keys → Scheduled maintenance.
 2. In the `ops` directory, use an installed Wrangler CLI:
    - `wrangler secret put SITE_ORIGIN` — the published project's HTTPS origin.
@@ -56,6 +67,10 @@ for the Pro head start, weekly owner summaries, plan renewal checks); the schedu
 - Pages for search engines are rendered on Vercel (`ops/lp-site.mjs`) from small JSON endpoints.
 - No comments in `server.js`: explanations live in `ops/SERVER-NOTES.md`, keyed by the code line they describe.
 - Check `db --stats` before adding indexes or caches; measure first.
+- `tests/server-space.test.mjs` fails once `server.js` reaches 985,000 bytes, leaving 15 KB to ship a fix.
+- Admin-only checks that need no secrets can run in the admin's browser, as the directory import validator
+  (`src/utils/dirImportContract.js`) and the affiliate feed parsing do. The server keeps a short outline check.
+  The same test confirms the validator's copied directory constants still match `server.js`.
 
 ## Client invoices and card payments (Stripe Connect)
 

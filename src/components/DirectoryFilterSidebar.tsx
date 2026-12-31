@@ -529,7 +529,7 @@ export const DirectoryFilterSidebar: React.FC<DirectoryFilterSidebarProps> = ({
 
               <div className="space-y-1.5 pt-1">
                 <label className="flex items-center justify-between gap-2 text-xs text-gray-300 cursor-pointer py-1">
-                  <span>Saved favorites only ({favoriteCount})</span>
+                  <span>Saved firms only ({favoriteCount})</span>
                   <input
                     type="checkbox"
                     checked={showFavoritesOnly}

@@ -13,7 +13,6 @@ import { previewFromText, targetFromPlace, targetFromCoords, stateCode, STATES }
 import { StateSelect } from '../Landing/StateSelect.tsx';
 import { rememberRole } from '../../services/door.ts';
 import { AreaCard } from '../Landing/AreaCard.tsx';
-import { ToolButtons } from '../Landing/ToolButtons.tsx';
 import { shortDate } from '../../services/shortlists.ts';
 import { sameTarget } from '../../utils/globeTarget.js';
 import type { GlobeTarget } from '../Landing/HalfGlobe.tsx';
@@ -331,14 +330,12 @@ export const PropertySearch: React.FC<{ onSignIn: () => void; signedIn?: boolean
       </div>
       {/* The globe sits below the first screen, after the form and results. */}
       <div className="shrink-0 w-full mt-8">
-        {mode === 'need' && !showCard && <ToolButtons placement="row" />}
         <HalfGlobe target={mode === 'surveyor' ? null : globeTarget} preview={mode === 'surveyor' ? null : globePreview} pins={mode === 'surveyor' ? directory.pins : globePins}
           selectedId={mode === 'surveyor' ? crewFirm : selected} onPinSelect={mode === 'surveyor' ? setCrewFirm : select} compact={mode === 'need' && state.status !== 'idle'} onArrive={setArrived}>
           {mode === 'need' && showCard && globeTarget && cardStats && (
             <AreaCard key={cardKey} label={globeTarget.label} state={cardForState ? stateChoice : stateCode(state.place?.state)} stats={cardStats}
               stateName={cardForState ? stateName(stateChoice) : undefined} onShowResults={cardForState ? undefined : showResults} onClose={() => setDismissed(cardKey)} />
           )}
-          {mode === 'need' && !showCard && <ToolButtons placement="sides" />}
         </HalfGlobe>
       </div>
       <div className="md:hidden shrink-0 h-[calc(4rem+env(safe-area-inset-bottom))]" aria-hidden="true" />

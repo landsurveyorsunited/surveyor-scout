@@ -51,7 +51,7 @@ This document describes only what the code actually does. Where a feature needs 
 - **PDH.** Professional Development Hours, the continuing education surveyors log to renew a licence. The app has a self-reported PDH tracker.
 - **Marvin.** The site's AI assistant. It answers surveying, career and site questions, runs surveying calculations in the browser, and offers action cards.
 - **Boundary AI.** A separate AI tool that writes a structured analysis of a described boundary dispute. Members only.
-- **PinProof.** A members-only personal workspace for property boundary records, documents and survey requests. Nothing in it is sent to surveyors automatically.
+- **PinProof.** A members-only personal workspace for property boundary records, documents and survey requests. Its survey request form can also send the request to nearby licensed firms (on by default, with a clear opt-out).
 - **Studio.** The workspace for an approved recruiter or vendor partner.
 - **Job Matches / Jobs Desk / Talent Desk.** The server's job-and-talent matching system:
   - **Jobs Desk** recommends jobs to seekers;
@@ -98,7 +98,7 @@ Other audiences such as **educators**, **state government**, **company managers*
   The surveying door asks for career level (PLS/PS, SIT/LSIT, field crew/party chief, CAD/office tech, or student/new), the states they are licensed or certified in, and whether they are looking for work. After setup, the dialog suggests next steps for that role.
 - **"Land Surveyors United" sign-in buttons** (Facebook, Google, LinkedIn and others) open the LSU network. The app states plainly that these do not sign you in to Surveyor Scout. You still need to sign in with websim.
 - **Roles are decided on the server.** Being an admin or a firm owner is never decided by the browser. Admins can use "View as" to preview the interface as another member type; this changes only the interface, not permissions.
-- **On the Vercel-hosted domain everyone is anonymous.** The public site at www.surveyorscout.com is served from Vercel and proxies the API to the websim backend. Websim sessions don't travel through that proxy, so every visitor there is treated as signed out. Browsing, search, jobs, events and maps work. Sign-in, posting, claiming, applying, admin, uploads and inbox notifications need the websim-hosted site. The deployment notes list this as an open prelaunch item: a full launch on Vercel would need its own sign-in system.
+- **On the Vercel-hosted domain everyone is anonymous.** The public site at www.surveyorscout.com is served from Vercel and proxies the API to the websim backend. Websim sessions don't travel through that proxy, so every visitor there is treated as signed out. Browsing, search, jobs, events and maps work. Sign-in, posting, claiming, applying, admin, uploads and inbox notifications need the websim-hosted site, so on the Vercel domain the sign-in dialog's button ("Continue to sign in") takes the visitor to the websim-hosted app, keeping the page's search or listing link. The deployment notes list this as an open prelaunch item: signing in on the Vercel domain itself would need its own sign-in system.
 
 ---
 
@@ -323,7 +323,7 @@ Needs sign-in. This page shows two lists.
   - Requires a consent checkbox ("Licensed surveyors may contact me…").
   - Limits: 5 per visitor per day, and 1,000 per day across all anonymous visitors.
   - **Signed in:** the lead automatically becomes a find-me request under the normal rules.
-  - **Anonymous:** the lead is only stored for admins to see. The confirmation suggests signing in and sending it again to track replies.
+  - **Anonymous:** the lead also becomes a find-me request and goes to nearby firms, up to 100 signed-out leads a day across the site. Beyond that cap, or when no firm nearby can receive requests, it is stored for admins and the confirmation says so. Signed-out visitors get no inbox notifications; firms that claim the request contact them using the details they gave.
 
 ### Journey: a property owner from first visit to finished job
 
@@ -342,7 +342,7 @@ Needs sign-in. This page shows two lists.
 
 ### Limits, permissions and notifications
 
-- **Open without an account:** searching, firm pages, shortlists, reading reviews, the contact form (claimed firms only), tools, and landing-page leads (stored only).
+- **Open without an account:** searching, firm pages, shortlists, reading reviews, the contact form (claimed firms only), tools, and landing-page leads (sent to nearby firms, up to 100 a day).
 - **Needs sign-in:** quote requests, find-me requests, area watches, My requests, writing or reporting reviews, reporting a listing, Boundary AI and PinProof.
 - **Limits:**
   - 5 find-me requests per 24 hours;
@@ -631,7 +631,7 @@ The page is headed "Private to you. Employers never see your preferences, saved 
   - Make a share link and QR code.
   - Enter surveyor verification details.
   - See a neighbourhood view of their own records.
-- **The "Request a Boundary Survey" form saves to the member's workspace only.** The app states that no surveyor has been sent the request or the member's contact details. Requests are not sent to surveyors automatically.
+- **The "Request a Boundary Survey" form saves to the member's workspace and, unless they untick "Send this request to licensed surveying firms near this address", also sends it to nearby firms as a find-me request.** The address is read as "street, city, state ZIP". The confirmation shows the request reference and how many firms it reached, or why it couldn't be sent (for example, no firm near that address can receive requests yet). Follow it under My requests.
 
 #### Settings, accessibility and the app
 
@@ -692,7 +692,7 @@ The principals and staff of a land surveying company.
 | Recruiter (all offices) | Jobs, applicants, job drafts |
 | Branch recruiter | Same as recruiter, limited to the offices assigned to them |
 | Quote handler | Inquiries (leads, quotes, invoices), optionally limited to chosen offices |
-| Moderator | Reviews and profile |
+| Moderator | Reviews and profile (no plan or billing access) |
 | Draft creator (temporary) | Whoever submitted a new listing that is still under review. Can edit the profile, offices, coverage and credentials, and prepare job drafts. |
 | Pending claimant (temporary) | Job drafts only, while the claim is reviewed |
 
@@ -1272,7 +1272,10 @@ Sidebar badges count waiting items: claims, verifications and recruiter applicat
 This is how admins build each state's directory and shortlist from researched data. The sections are Batches, State rules, Rechecks, Shortlists, Suggestions and Setting.
 
 1. **Workbook.** Download an Excel template, research the firms, and upload it. The upload converts to the import format. Cells Excel turned into numbers or dates are recovered where possible and flagged otherwise. Problems are reported by tab, row and column.
-2. **Check.** The server validator rejects app-owned fields, broken references and unsafe evidence, and computes each firm's score.
+2. **Check.** The import validator rejects app-owned fields, broken references and unsafe evidence, and computes each firm's score.
+   - It runs in the admin's browser (`src/utils/dirImportContract.js`), not on the server, to save server space. Staging runs it again before sending.
+   - The server only re-checks the outline (batch key, 1–150 firms, known fields, unique firm keys, names, lists). A batch sent around the panel skips the full check.
+   - A file can hold up to 3,000 firms. Over 150, it is checked whole, then staged as numbered batches of up to 150 (`wave-1.p1of3`, `wave-1.p2of3`, …), each planned and committed on its own. If staging stops partway, staging the same file again reuses the parts already saved.
 3. **Stage.** The batch is saved **without changing any firm**.
    - Staging is repeat-safe.
    - An option, **"List these firms publicly as unclaimed"**, is ticked by default in the panel. When it's off, firms stay hidden unless they have a shortlist placement.
@@ -1594,7 +1597,7 @@ Answer surveying, career and site questions using live site data, Survey Academy
 No. It writes a structured analysis of a described boundary dispute and ends with a note to consult a licensed surveyor and an attorney. Members get 15 analyses an hour.
 
 **Does PinProof send my survey request to surveyors?**
-No. PinProof is a private workspace for your property records and documents. Its survey request form saves to your workspace only. To reach surveyors, use the property search.
+Yes, if you leave "Send this request to licensed surveying firms near this address" ticked. The request goes to nearby firms as a find-me request (with your name, contact details and project description), and a copy stays in your PinProof workspace. Untick it to only save the request to your workspace.
 
 **How do I track my PDH hours?**
 Open the PDH tracker, add your licences with their cycle dates and required hours, and log courses by category. It is self-reported and doesn't check board rules or send reminders.
@@ -1609,7 +1612,7 @@ Yes, if you're signed in. List items with photos, choose whether everyone or onl
 Yes. Layouts are designed for phones, and the site can be installed as an app when your browser offers it. Some data is available offline, and messages and applications made offline are sent when you reconnect.
 
 **Why can't I sign in on www.surveyorscout.com?**
-The public Vercel domain proxies data from the websim backend, but websim sessions don't travel through it, so everyone there is treated as signed out. Signing in, posting, claiming, applying and admin work on the websim-hosted site.
+The public Vercel domain proxies data from the websim backend, but websim sessions don't travel through it, so everyone there is treated as signed out. Signing in, posting, claiming, applying and admin work on the websim-hosted site. Pressing "Continue to sign in" there takes you to it.
 
 **Who are the admins, and what can they do?**
 Project collaborators with a websim project role, and the project owner. They review claims and new listings, moderate reviews and listings, run the directory import pipeline and state licensing rules, manage job imports and matching, configure partners, landing pages and tools, and read error reports. Only the owner can change API keys and the AI instructions.

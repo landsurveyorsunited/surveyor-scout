@@ -151,7 +151,7 @@ const FollowingTab: React.FC<{ userId: string; favoriteCount: number; onClose: (
   }, [userId]);
   return (
     <div>
-      <Link role="menuitem" to="/my-favorites" onClick={onClose} className={item}>Saved companies{favoriteCount > 0 && <span className="text-xs text-brand-accent font-bold">{favoriteCount}</span>}</Link>
+      <Link role="menuitem" to="/my-favorites" onClick={onClose} className={item}>Saved{favoriteCount > 0 && <span className="text-xs text-brand-accent font-bold">{favoriteCount}</span>}</Link>
       <p className={group}>People</p>
       {error && !list ? <p className="px-3 py-2 text-xs text-red-300">Couldn't load: {error}</p>
         : !list ? <div className="px-3 space-y-2" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="h-9 rounded-lg bg-white/5 animate-pulse" />)}</div>

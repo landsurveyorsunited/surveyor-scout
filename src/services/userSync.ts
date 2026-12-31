@@ -11,6 +11,7 @@ import { api } from './api.ts';
 
 export const SYNCED_KEYS = [
   'surveyorScoutFavorites',
+  'surveyorScoutFavoriteMeta',
   'surveyorScoutJobAlerts',
   'surveyorScoutApplications',
   'surveyorScoutSettings',

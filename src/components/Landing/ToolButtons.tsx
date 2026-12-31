@@ -1,12 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { Fence, MapPinned } from 'lucide-react';
 import { lnd, type Tool } from '../../services/toolsService.ts';
 
-/** The two homeowner tools offered beside the landing globe. */
+/** The two homeowner tools, hidden until "More tools" in the top bar drops them in. */
 const TOOLS = [
-  { slug: 'boundarywise', name: 'BoundaryWise', line: 'Check your property line', Icon: MapPinned, side: 'left' },
-  { slug: 'fenceline', name: 'Fenceline', line: 'Design your fence', Icon: Fence, side: 'right' },
+  { slug: 'boundarywise', name: 'BoundaryWise', line: 'Check your property line', Icon: MapPinned },
+  { slug: 'fenceline', name: 'Fenceline', line: 'Design your fence', Icon: Fence },
 ] as const;
 
 // Checked once per page load: only published tools whose Websim source still exists get a button.
@@ -15,32 +15,59 @@ const loadShown = () => shown ||= Promise.all(TOOLS.map((t) => lnd.get<Tool>('to
   .then((r) => (r.item && r.item.status === 'published' && !r.item.info?.unavailable ? t.slug : ''))
   .catch(() => ''))).then((s) => new Set(s.filter(Boolean)));
 
-/** `placement="sides"` sits over the globe (md+); `placement="row"` sits above it on phones. */
-export const ToolButtons: React.FC<{ placement: 'sides' | 'row' }> = ({ placement }) => {
+/** The live tools, or [] while loading or when none are published. */
+export function useLiveTools() {
   const [live, setLive] = useState<Set<string> | null>(null);
   useEffect(() => { let on = true; loadShown().then((s) => on && setLive(s)); return () => { on = false; }; }, []);
-  const tools = TOOLS.filter((t) => live?.has(t.slug));
-  if (!tools.length) return null;
+  return TOOLS.filter((t) => live?.has(t.slug));
+}
 
-  const button = (t: (typeof TOOLS)[number], cls = '') => (
-    <Link key={t.slug} to={`/tool/${t.slug}?utm_source=globe&utm_medium=landing`}
-      className={`btn-gold-3d tool-btn-3d rounded-2xl flex items-center gap-2.5 px-4 py-3 min-h-[44px] ${cls}`}>
-      <t.Icon className="w-6 h-6 shrink-0" aria-hidden="true" />
-      <span className="flex flex-col leading-tight text-left">
-        <span className="font-extrabold text-sm md:text-base">{t.name}</span>
-        <span className="text-[11px] md:text-xs font-semibold opacity-80">{t.line}</span>
-      </span>
-    </Link>
-  );
+// Open/closed is shared between the top-bar button and the tray.
+let open = false;
+const subs = new Set<() => void>();
+const setOpen = (v: boolean) => { if (v !== open) { open = v; subs.forEach((f) => f()); } };
+export const toolDrop = {
+  toggle: () => setOpen(!open),
+  close: () => setOpen(false),
+  use: () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => open),
+};
 
-  if (placement === 'row') {
-    return <nav aria-label="Free property tools" className="md:hidden flex gap-2 px-3 mb-3">{tools.map((t) => button(t, 'flex-1 justify-center'))}</nav>;
-  }
+const LIFT_MS = 420;
+
+/** Drops the tool buttons from the top of the screen, one after the other, just under the top bar. */
+export const ToolDrop: React.FC = () => {
+  const tools = useLiveTools();
+  const isOpen = toolDrop.use();
+  // Stays mounted while the buttons fly back up.
+  const [mounted, setMounted] = useState(isOpen);
+  useEffect(() => {
+    if (isOpen) { setMounted(true); return; }
+    const t = setTimeout(() => setMounted(false), LIFT_MS + 160 * tools.length);
+    return () => clearTimeout(t);
+  }, [isOpen, tools.length]);
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && toolDrop.close();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isOpen]);
+  if (!mounted || !tools.length) return null;
+
   return (
-    <nav aria-label="Free property tools" className="hidden md:block pointer-events-none">
-      {/* The wrapper centres; the button keeps its own transform for the press. */}
-      {tools.map((t) => (
-        <div key={t.slug} className={`pointer-events-auto absolute top-1/2 -translate-y-1/2 z-10 ${t.side === 'left' ? 'left-4 lg:left-10' : 'right-4 lg:right-10'}`}>{button(t)}</div>
+    <nav id="tool-drop" aria-label="More tools" className="absolute left-0 right-0 top-full pointer-events-none flex justify-center gap-3 md:gap-6 px-3 pt-3">
+      {tools.map((t, i) => (
+        // The wrapper falls; the button keeps its own transform for the press.
+        <div key={t.slug} className={`pointer-events-auto max-md:flex-1 max-md:max-w-[220px] ${isOpen ? 'tool-drop-in' : 'tool-drop-out'}`}
+          style={{ animationDelay: `${(isOpen ? i : tools.length - 1 - i) * 160}ms` }}>
+          <Link to={`/tool/${t.slug}?utm_source=topbar&utm_medium=more_tools`} onClick={toolDrop.close}
+            className="btn-gold-3d tool-btn-3d rounded-2xl flex items-center gap-2.5 px-4 py-3 min-h-[44px] max-md:justify-center">
+            <t.Icon className="w-6 h-6 shrink-0" aria-hidden="true" />
+            <span className="flex flex-col leading-tight text-left">
+              <span className="font-extrabold text-sm md:text-base">{t.name}</span>
+              <span className="text-[11px] md:text-xs font-semibold opacity-80">{t.line}</span>
+            </span>
+          </Link>
+        </div>
       ))}
     </nav>
   );

@@ -8,6 +8,7 @@ import { AdminQuickBadge } from './Account/AdminQuickBadge.tsx';
 import { viewAs, type ViewRole } from '../services/viewAs.ts';
 import { User, ViewMode, AccessibilitySettings } from '../types.ts';
 import { usePartnerPrograms } from './Studio/studioApi.ts';
+import { ToolDrop, toolDrop, useLiveTools } from './Landing/ToolButtons.tsx';
 
 interface HeaderProps {
   user: User | null;
@@ -143,6 +144,11 @@ export const Header: React.FC<HeaderProps> = ({
   const [menuOpen, setMenuOpen] = useState(false);
   const [a11yOpen, setA11yOpen] = useState(false);
   const menuRef = useDismiss(menuOpen, () => setMenuOpen(false));
+  // "More tools" shows while Find a surveyor is the highlighted tab.
+  const findActive = viewMode === 'property-search' || viewMode === 'surveyor-profile' || viewMode === 'directory';
+  const toolsOpen = toolDrop.use();
+  const hasTools = useLiveTools().length > 0;
+  useEffect(() => { if (!findActive) toolDrop.close(); }, [findActive]);
   const a11yRef = useDismiss(a11yOpen, () => setA11yOpen(false));
 
   useEffect(() => {
@@ -205,6 +211,12 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
 
         <div className="ml-auto flex items-center gap-1.5">
+          {findActive && hasTools && (
+            <button type="button" onClick={toolDrop.toggle} aria-expanded={toolsOpen} aria-controls="tool-drop" className={`${goldBtn(toolsOpen)} border border-[#d4af37]/40 whitespace-nowrap`}>
+              <span className="sm:hidden">Tools</span><span className="hidden sm:inline">More tools</span>
+              <span aria-hidden="true" className={`transition-transform motion-reduce:transition-none ${toolsOpen ? 'rotate-180' : ''}`}>▾</span>
+            </button>
+          )}
           {ctx ? ctxNav('hidden sm:flex') : (
             <Link
               to="/list"
@@ -291,6 +303,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
       {ctx && <div className="sm:hidden mt-1.5 flex justify-center">{ctxNav('flex')}</div>}
+      {findActive && <ToolDrop />}
       {realIsAdmin && viewAsRole && (
         <div className="max-w-[1920px] mx-auto mt-2 -mb-0.5 flex items-center justify-center gap-3 rounded-lg border border-[#d4af37]/40 bg-[#d4af37]/10 px-3 py-1 text-xs text-[#f5e3a1]" role="status">
           <span>Viewing as <b>{viewAsRole.label}</b></span>

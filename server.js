@@ -1,3 +1,4 @@
+const CMJ=`company_members m LEFT JOIN member_scopes s ON s.company_id=m.company_id AND s.user_id=m.user_id`,FLAGS_UP=`INSERT INTO company_flags(company_id,featured,featured_until,updated_at)VALUES(?,?,?,?)ON CONFLICT(company_id)DO UPDATE SET featured=excluded.featured,featured_until=excluded.featured_until,updated_at=excluded.updated_at`;
 const STAGES=['Applied','Screening','Interviewing','Offer','Hired'];
 function canTransition(from,to){
 return from===to||(STAGES.includes(from)&&
@@ -1160,7 +1161,7 @@ createdAt:row.created_at,
 }
 async function hiringIds(me,by){
 if(!me.id)return[];
-const r=(await all(`SELECT id FROM companies WHERE owner_id=?1 UNION SELECT m.company_id FROM company_members m LEFT JOIN member_scopes s ON s.company_id=m.company_id AND s.user_id=m.user_id WHERE m.user_id=?1 AND m.removed_at IS NULL AND COALESCE(s.role,m.role)IN('owner','manager','recruiter','branch_recruiter')`,me.id)).map(x=>x.id);
+const r=(await all(`SELECT id FROM companies WHERE owner_id=?1 UNION SELECT m.company_id FROM ${CMJ} WHERE m.user_id=?1 AND m.removed_at IS NULL AND COALESCE(s.role,m.role)IN('owner','manager','recruiter','branch_recruiter')`,me.id)).map(x=>x.id);
 if(!by||!r.length)return r;
 await mxTables();
 const b=new Set((await all('SELECT company_id FROM mx_blocks WHERE user_id=?',by)).map(x=>x.company_id));
@@ -1180,7 +1181,7 @@ moderator:['access','reviews','profile'],
 };
 async function membership(me,companyId){
 if(!me.id||!companyId)return null;
-const member=await one(`SELECT m.*,s.role AS scope_role FROM company_members m LEFT JOIN member_scopes s ON s.company_id=m.company_id AND s.user_id=m.user_id WHERE m.company_id=? AND m.user_id=? AND m.removed_at IS NULL`,companyId,me.id);
+const member=await one(`SELECT m.*,s.role AS scope_role FROM ${CMJ} WHERE m.company_id=? AND m.user_id=? AND m.removed_at IS NULL`,companyId,me.id);
 if(member)return{...member,role:member.scope_role||member.role};
 const c=await one('SELECT owner_id,created_at FROM companies WHERE id=?',companyId);
 if(c?.owner_id!==me.id)return null;
@@ -1728,7 +1729,7 @@ if(!firm)return NF();
 const until=body.until?clean(body.until,30):null;
 const prev=await one('SELECT*FROM company_flags WHERE company_id=?',id);
 await audit(me,body.value?'firm.feature':'firm.unfeature','firm',id,parse(firm.data).name,{until},{kind:'firm_feature',id,prev:prev||null});
-await run(`INSERT INTO company_flags(company_id,featured,featured_until,updated_at)VALUES(?,?,?,?)ON CONFLICT(company_id)DO UPDATE SET featured=excluded.featured,featured_until=excluded.featured_until,updated_at=excluded.updated_at`,
+await run(FLAGS_UP,
 id,body.value?1:0,until,now());
 return ok({success:true});
 }
@@ -2419,7 +2420,7 @@ const t=now();
 if(u.kind==='firm_verify'){
 await run('UPDATE companies SET is_verified=?,verification_level=?,licenses=?,updated_at=? WHERE id=?',u.is_verified,u.verification_level,u.licenses,t,u.id);
 }else if(u.kind==='firm_feature'){
-if(u.prev)await run(`INSERT INTO company_flags(company_id,featured,featured_until,updated_at)VALUES(?,?,?,?)ON CONFLICT(company_id)DO UPDATE SET featured=excluded.featured,featured_until=excluded.featured_until,updated_at=excluded.updated_at`,u.id,u.prev.featured,u.prev.featured_until,t);
+if(u.prev)await run(FLAGS_UP,u.id,u.prev.featured,u.prev.featured_until,t);
 else await run('DELETE FROM company_flags WHERE company_id=?',u.id);
 }else if(u.kind==='review_status'){
 await run('UPDATE reviews SET status=?,reports=? WHERE id=?',u.status,u.reports,u.id);
@@ -2894,15 +2895,14 @@ if(best&&best.s>=0.8&&(!ex.state||!best.f.state||best.f.state===ex.state))return
 if(best&&best.s>=0.5)return{action:'review',companyId:best.f.id,score:best.s};
 return{action:'create',score:best?best.s:0};
 }
+async function nomWait(){const w=1100-(Date.now()-lastGeocodeAt);if(w>0)await sleep(w);lastGeocodeAt=Date.now();}
 async function geocodeCityState(city,state,seed){
 const key=`${city}|${state}`.toLowerCase();
 const cached=await one('SELECT lat,lng FROM geocode_cache WHERE key=?',key);
 if(cached)return{lat:cached.lat,lng:cached.lng};
 let loc=null;
 if(city){
-const wait=1100-(Date.now()-lastGeocodeAt);
-if(wait>0)await sleep(wait);
-lastGeocodeAt=Date.now();
+await nomWait();
 try{
 const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&city=${encodeURIComponent(city)}&state=${encodeURIComponent(US_STATES_SRV[state]?.[0]||state)}`,
 {headers:{'User-Agent':'SurveyorScout/1.0 (websim project directory)',Accept:'application/json'}});
@@ -3590,7 +3590,7 @@ for(const it of owned)lines.push(entry(`${PUBLIC_BASE}/?item=${encodeURIComponen
 return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${lines.join('\n')}\n</urlset>\n`,
 {headers:{'Content-Type':'application/xml','Cache-Control':'public, max-age=3600'}});
 }
-const USER_DATA_KEYS=new Set(['surveyorScoutFavorites','surveyorScoutJobAlerts','surveyorScoutApplications',
+const USER_DATA_KEYS=new Set(['surveyorScoutFavorites','surveyorScoutFavoriteMeta','surveyorScoutJobAlerts','surveyorScoutApplications',
 'surveyorScoutSettings','surveyorScout_RSVPs','accessibility_settings','surveyorScoutResume','surveyorScoutPDH']);
 async function getUserData(me){
 if(!me.id)return NS();
@@ -3663,7 +3663,7 @@ const keysOut=k=>({
 mapsKey:k.mapsKey||'',aiProvider:k.aiProvider,aiModel:k.aiModel||'',
 aiKeySet:!!k.aiKey,aiKeyHint:k.aiKey?`…${k.aiKey.slice(-4)}`:'',
 cornerButtonMode:k.cornerButtonMode,passportUrl:k.passportUrl||'',
-resendKeySet:!!k.resendKey,emailFrom:k.emailFrom||'',schedulerKeySet:!!k.schedulerKey,profileBase:k.profileBase||'',
+resendKeySet:!!k.resendKey,emailFrom:k.emailFrom||'',schedulerKeySet:!!k.schedulerKey,schedulerDeployedAt:k.schedulerDeployedAt||null,cfAccountId:k.cfAccountId||'',profileBase:k.profileBase||'',
 stripeKeySet:!!k.stripeKey,stripeKeyHint:k.stripeKey?`${k.stripeKey.slice(0,8)}…${k.stripeKey.slice(-4)}`:'',stripeWebhookSet:!!k.stripeWebhookSecret,
 proPrice:dollars(planCents(k).pro),featuredPrice:dollars(planCents(k).featured),platformFeePct:+k.platformFeePct||0,
 twilioSid:k.twilioSid||'',twilioTokenSet:!!k.twilioToken,twilioFrom:k.twilioFrom||'',
@@ -3673,9 +3673,30 @@ async function publicConfig(){
 const k=await apiKeys();
 return new Response(JSON.stringify({mapsKey:k.mapsKey||null,cornerButtonMode:k.cornerButtonMode,passportUrl:k.passportUrl||null,profileBase:k.profileBase||null}),{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=60'}});
 }
+async function adminDeployScheduler(me,body){
+if(!me.isOwner)return fail('Only the project owner can deploy the scheduler.',403);
+const acct=String(body.accountId||'').trim(),token=String(body.apiToken||'').trim(),code=String(body.script||'');
+if(!/^[a-f0-9]{32}$/.test(acct))return fail('The account ID is 32 letters and numbers. Copy it from Cloudflare → Workers & Pages (right side).');
+if(!/^\S{30,200}$/.test(token))return fail('Paste the Cloudflare API token.');
+if(!/async scheduled\(/.test(code)||code.length>2e4)return fail('Could not read ops/maintenance-worker.js. Reload and try again.');
+const k={...(await apiKeys())};
+k.schedulerKey||=crypto.randomUUID().replace(/-/g,'')+crypto.randomUUID().replace(/-/g,'');
+const base=`https://api.cloudflare.com/client/v4/accounts/${acct}/workers/scripts/surveyor-scout-maintenance`;
+const cf=async(path,init)=>{const r=await fetch(base+path,{...init,headers:{Authorization:`Bearer ${token}`,...init.headers}});const d=await r.json().catch(()=>({}));
+if(!r.ok||!d.success)throw new Error(r.status===403||r.status===401?'The token was refused. It needs Account → Workers Scripts → Edit for this account.':d.errors?.[0]?.message||`HTTP ${r.status}`);};
+const f=new FormData();
+f.append('metadata',new Blob([JSON.stringify({main_module:'maintenance-worker.js',compatibility_date:'2026-12-01',bindings:[{type:'secret_text',name:'SITE_ORIGIN',text:API_ORIGIN},{type:'secret_text',name:'MAINTENANCE_KEY',text:k.schedulerKey}]})],{type:'application/json'}));
+f.append('maintenance-worker.js',new Blob([code],{type:'application/javascript+module'}),'maintenance-worker.js');
+try{await cf('',{method:'PUT',body:f});await cf('/schedules',{method:'PUT',headers:{'Content-Type':'application/json'},body:'[{"cron":"*/5 * * * *"}]'});}
+catch(e){return fail(`Cloudflare: ${String(e.message).slice(0,240)}`,502);}
+Object.assign(k,{schedulerDeployedAt:now(),cfAccountId:acct});
+await saveApiKeys(k);
+await audit(me,'scheduler.deploy','settings','scheduler','Deployed the Cloudflare scheduler');
+return ok(keysOut(k));
+}
 async function adminGetKeys(me){
 if(!me.isAdmin)return NA();
-return ok(keysOut(await apiKeys()));
+return ok({...keysOut(await apiKeys()),schedulerLastRun:(await one("SELECT updated_at FROM kv_cache WHERE key='scheduler_last'"))?.updated_at||null});
 }
 async function adminPutKeys(me,body){
 if(!me.isOwner)return fail('Only the project owner can change keys.',403);
@@ -3784,16 +3805,17 @@ const body=await r.text().catch(()=>'');
 const msg=parse(body,{})?.error?.message||body.slice(0,200);
 return Object.assign(new Error(`${name} error ${r.status}: ${msg}`),{status:r.status===401||r.status===403?502:r.status});
 }
+const aiPrep=(k,messages)=>({model:k.aiModel||AI_PROVIDERS[k.aiProvider].model,system:messages.filter(m=>m.role==='system').map(m=>textOf(m.content)).join('\n\n'),turns:messages.filter(m=>m.role!=='system')});
+const antH=k=>({'content-type':'application/json','x-api-key':k.aiKey,'anthropic-version':'2026-10-21','anthropic-beta':'server-side-fallback-2026-07-01'});
+const gemH=k=>({'content-type':'application/json','x-goog-api-key':k.aiKey});
 async function aiChat({messages,json=false}){
 const k=await apiKeys();
 if(k.aiProvider==='builtin'||!k.aiKey||!AI_PROVIDERS[k.aiProvider])return ENV.AI.chat({messages,...(json?{json:true}:{})});
-const model=k.aiModel||AI_PROVIDERS[k.aiProvider].model;
-const system=messages.filter(m=>m.role==='system').map(m=>textOf(m.content)).join('\n\n');
-const turns=messages.filter(m=>m.role!=='system');
+const{model,system,turns}=aiPrep(k,messages);
 if(k.aiProvider==='anthropic'){
 const r=await fetch('https://api.anthropic.com/v1/messages',{
 method:'POST',
-headers:{'content-type':'application/json','x-api-key':k.aiKey,'anthropic-version':'2026-10-21','anthropic-beta':'server-side-fallback-2026-07-01'},
+headers:antH(k),
 body:JSON.stringify({
 model,max_tokens:16000,fallbacks:'default',
 ...(system?{system}:{}),
@@ -3820,7 +3842,7 @@ return{content:d.choices?.[0]?.message?.content||''};
 }
 const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
 method:'POST',
-headers:{'content-type':'application/json','x-goog-api-key':k.aiKey},
+headers:gemH(k),
 body:JSON.stringify({
 ...(system?{systemInstruction:{parts:[{text:system}]}}:{}),
 contents:turns.map(m=>({role:m.role==='assistant'?'model':'user',parts:partsOf(m.content).map(p=>{
@@ -3862,13 +3884,11 @@ const{content}=await ENV.AI.chat({messages});
 if(content)yield content;
 return;
 }
-const model=k.aiModel||AI_PROVIDERS[k.aiProvider].model;
-const system=messages.filter(m=>m.role==='system').map(m=>textOf(m.content)).join('\n\n');
-const turns=messages.filter(m=>m.role!=='system');
+const{model,system,turns}=aiPrep(k,messages);
 if(k.aiProvider==='anthropic'){
 const r=await fetch('https://api.anthropic.com/v1/messages',{
 method:'POST',
-headers:{'content-type':'application/json','x-api-key':k.aiKey,'anthropic-version':'2026-10-21','anthropic-beta':'server-side-fallback-2026-07-01'},
+headers:antH(k),
 body:JSON.stringify({
 model,max_tokens:16000,fallbacks:'default',stream:true,
 ...(system?{system}:{}),
@@ -3898,7 +3918,7 @@ return;
 }
 const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,{
 method:'POST',
-headers:{'content-type':'application/json','x-goog-api-key':k.aiKey},
+headers:gemH(k),
 body:JSON.stringify({
 ...(system?{systemInstruction:{parts:[{text:system}]}}:{}),
 contents:turns.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:textOf(m.content)}]})),
@@ -6066,9 +6086,7 @@ if(!city||!state)return null;
 const key=`place:${city}|${state}`.toLowerCase();
 const cached=await one('SELECT lat,lng FROM geocode_cache WHERE key=?',key);
 if(cached)return{lat:cached.lat,lng:cached.lng};
-const wait=1100-(Date.now()-lastGeocodeAt);
-if(wait>0)await sleep(wait);
-lastGeocodeAt=Date.now();
+await nomWait();
 try{
 const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&city=${encodeURIComponent(city)}&state=${encodeURIComponent(US_STATES_SRV[state][0])}`,
 {headers:{'User-Agent':'SurveyorScout/1.0 (websim project directory)',Accept:'application/json'}});
@@ -6600,6 +6618,8 @@ async function cancelJobOutbox(jobId,why){
 await ENV.DB.batch([q("UPDATE notification_outbox SET status='cancelled',last_error=? WHERE job_id=? AND status='pending'",why,jobId),
 q('DELETE FROM job_recommendations WHERE job_id=?',jobId),q('DELETE FROM alert_digest_items WHERE job_id=?',jobId)]);
 }
+const obSent=id=>run("UPDATE notification_outbox SET status='sent',sent_at=?,attempts=attempts+1 WHERE id=? AND status='pending'",now(),id);
+const obFail=(id,e)=>run("UPDATE notification_outbox SET attempts=attempts+1,last_error=?,status=CASE WHEN attempts+1>=5 THEN 'failed' ELSE status END WHERE id=?",String(e?.message||e).slice(0,300),id);
 async function deliverOutbox(limit=20){
 const rows=await all("SELECT*FROM notification_outbox WHERE status='pending' AND attempts<5 ORDER BY created_at LIMIT ?",limit);
 let sent=0;
@@ -6625,8 +6645,8 @@ try{
 const res=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${keys.resendKey}`,'Content-Type':'application/json','Idempotency-Key':n.id},
 body:JSON.stringify({from:keys.emailFrom,to:[to],subject:n.title,text:parse(n.body).text||`${n.title}. Open your Surveyor Scout quote inbox to read it: ${PUBLIC_BASE}${n.path}`})});
 if(!res.ok)throw new Error(`Email HTTP ${res.status}`);
-await run("UPDATE notification_outbox SET status='sent',sent_at=?,attempts=attempts+1 WHERE id=? AND status='pending'",now(),n.id);
-}catch(e){await run("UPDATE notification_outbox SET attempts=attempts+1,last_error=?,status=CASE WHEN attempts+1>=5 THEN 'failed' ELSE status END WHERE id=?",String(e?.message||e).slice(0,300),n.id);}
+await obSent(n.id);
+}catch(e){await obFail(n.id,e);}
 continue;
 }
 if(n.kind==='owner_sms'){
@@ -6634,17 +6654,17 @@ const b=parse(n.body);
 if(!smsReady(await apiKeys())||!b.to){await run("UPDATE notification_outbox SET status='cancelled',last_error='Text messages not configured' WHERE id=?",n.id);continue;}
 try{
 await sendSms(b.to,b.text||n.title);
-await run("UPDATE notification_outbox SET status='sent',sent_at=?,attempts=attempts+1 WHERE id=? AND status='pending'",now(),n.id);
-}catch(e){await run("UPDATE notification_outbox SET attempts=attempts+1,last_error=?,status=CASE WHEN attempts+1>=5 THEN 'failed' ELSE status END WHERE id=?",String(e?.message||e).slice(0,300),n.id);}
+await obSent(n.id);
+}catch(e){await obFail(n.id,e);}
 continue;
 }
 if(!ENV.NOTIFICATIONS){await run("UPDATE notification_outbox SET attempts=attempts+1,last_error='notifications unavailable' WHERE id=?",n.id);continue;}
 try{
 await ENV.NOTIFICATIONS.send({recipients:[n.user_id],title:n.title,body:n.body||undefined,path:n.path,idempotencyKey:n.id});
-await run("UPDATE notification_outbox SET status='sent',sent_at=?,attempts=attempts+1 WHERE id=? AND status='pending'",now(),n.id);
+await obSent(n.id);
 sent++;
 }catch(e){
-await run("UPDATE notification_outbox SET attempts=attempts+1,last_error=?,status=CASE WHEN attempts+1>=5 THEN 'failed' ELSE status END WHERE id=?",String(e?.message||e).slice(0,300),n.id);
+await obFail(n.id,e);
 }
 }
 await syncInquiryDelivery();
@@ -6774,9 +6794,7 @@ if(c?.BASENAME||c?.NAME){
 const st=Object.entries(US_STATES_SRV).find(([,v])=>v[0]===census.result.geographies.States?.[0]?.NAME)?.[0]||null;
 if(st)return{county:stripCounty(c.BASENAME||c.NAME),state:st};
 }
-const wait=1100-(Date.now()-lastGeocodeAt);
-if(wait>0)await sleep(wait);
-lastGeocodeAt=Date.now();
+await nomWait();
 const rev=await fetchJson(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=8&addressdetails=1&lat=${lat}&lon=${lng}`,UA);
 const a=rev?.address;
 const st=a?.['ISO3166-2-lvl4']?.split('-')[1]||toStateCode(a?.state);
@@ -6784,9 +6802,7 @@ if(a?.county&&st)return{county:stripCounty(a.county),state:st};
 return null;
 }
 async function nominatim(params){
-const wait=1100-(Date.now()-lastGeocodeAt);
-if(wait>0)await sleep(wait);
-lastGeocodeAt=Date.now();
+await nomWait();
 const list=await fetchJson(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&${new URLSearchParams(params)}`,{'User-Agent':'SurveyorScout/1.0 (websim project directory)'});
 const hit=Array.isArray(list)?list[0]:null;
 return hit&&Number.isFinite(Number(hit.lat))?{lat:Number(hit.lat),lng:Number(hit.lon),type:hit.addresstype||hit.type||''}:null;
@@ -6913,7 +6929,7 @@ if(!pins.length&&Number.isFinite(firm.location?.lat))pins.push({id:null,label:'L
 return pins;
 }
 async function inquiryRecipients(companyId){
-const members=(await all(`SELECT m.user_id,COALESCE(s.role,m.role)AS role FROM company_members m LEFT JOIN member_scopes s ON s.company_id=m.company_id AND s.user_id=m.user_id WHERE m.company_id=? AND m.removed_at IS NULL`,companyId)).filter(x=>ROLE_CAPABILITIES[x.role]?.includes('inquiries'));
+const members=(await all(`SELECT m.user_id,COALESCE(s.role,m.role)AS role FROM ${CMJ} WHERE m.company_id=? AND m.removed_at IS NULL`,companyId)).filter(x=>ROLE_CAPABILITIES[x.role]?.includes('inquiries'));
 const owner=await one('SELECT owner_id FROM companies WHERE id=?',companyId);
 if(owner?.owner_id&&!members.some(x=>x.user_id===owner.owner_id))members.push({user_id:owner.owner_id,role:'owner'});
 return members;
@@ -6925,7 +6941,7 @@ all('SELECT*FROM org_coverage'),
 all("SELECT company_id,'state' AS kind,jurisdiction AS state,NULL AS county,created_at AS updated_at FROM org_service_areas WHERE county='' UNION ALL SELECT company_id,'county',jurisdiction,county,created_at FROM org_service_areas WHERE county!=''"),
 all('SELECT o.*,g.lat AS glat,g.lng AS glng,g.precision FROM org_offices o LEFT JOIN office_geo g ON g.office_id=o.id'),
 all('SELECT*FROM org_credentials'),
-all("SELECT m.company_id,COALESCE(s.role,m.role)AS role FROM company_members m LEFT JOIN member_scopes s ON s.company_id=m.company_id AND s.user_id=m.user_id WHERE m.removed_at IS NULL"),
+all(`SELECT m.company_id,COALESCE(s.role,m.role)AS role FROM ${CMJ} WHERE m.removed_at IS NULL`),
 ensureDirTables().then(()=>all("SELECT p.company_id,p.state,p.edition,p.rank FROM dir_placements p JOIN dir_state_reviews r ON r.company_id=p.company_id AND r.state=p.state AND r.decision='verified' WHERE p.status='selected'")),
 ]);
 const editionNow=new Map();
@@ -7126,7 +7142,7 @@ const LEGACY_INQUIRY={new:'received',in_review:'acknowledged',quoted:'quote_sent
 const inqStatus=s=>LEGACY_INQUIRY[s]||s;
 async function inquiryMember(me,companyId){
 if(!me.id)return null;
-const m=await one(`SELECT COALESCE(s.role,m.role)AS role FROM company_members m LEFT JOIN member_scopes s ON s.company_id=m.company_id AND s.user_id=m.user_id WHERE m.company_id=? AND m.user_id=? AND m.removed_at IS NULL`,companyId,me.id);
+const m=await one(`SELECT COALESCE(s.role,m.role)AS role FROM ${CMJ} WHERE m.company_id=? AND m.user_id=? AND m.removed_at IS NULL`,companyId,me.id);
 if(m&&ROLE_CAPABILITIES[m.role]?.includes('inquiries'))return m;
 const owner=await one('SELECT 1 AS x FROM companies WHERE id=? AND owner_id=?',companyId,me.id);
 return owner?{role:'owner'}:null;
@@ -7170,14 +7186,7 @@ const intake=intakeView(parse(row.data));
 if(intake.status==='not_accepting')return fail('This firm has paused new requests. Call it or choose another firm.',409);
 if(intake.acceptingProjects?.length&&body.projectType!=='not_sure'&&!intake.acceptingProjects.includes(body.projectType))
 return fail('This firm is not taking this kind of project right now.',409);
-if(!INQUIRY_TIMINGS.includes(body.timing))return fail('Choose when you need it.');
-const s=body.site||{};
-const site={street:clean(s.street,200),city:clean(s.city,100),county:clean(s.county,80),state:stateCode(s.state),zip:(String(s.zip||'').match(/^\d{5}$/)||[''])[0],parcel:clean(s.parcel,60),notes:clean(s.notes,1000)};
-if(!site.state||(!site.city&&!site.zip&&!site.county))return fail('Give the site location: at least a city, county or ZIP, and the state.');
-const c=body.contact||{};
-const contact={name:clean(c.name,120),email:clean(c.email,200),phone:clean(c.phone,40),preferred:['email','phone','text'].includes(c.preferred)?c.preferred:'email'};
-if(!contact.name||(!contact.email&&!contact.phone))return fail('Add your name and an email or phone number.');
-if(contact.email&&!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(contact.email))return fail('Check your email address.');
+const f=inqForm(body);if(f.err)return fail(f.err);const{site,contact}=f;
 const recent=await one('SELECT COUNT(*)AS n FROM inquiries WHERE user_id=? AND created_at>?',me.id,new Date(Date.now()-864e5).toISOString());
 if(recent.n>=10)return fail('You can send up to 10 requests a day.',429);
 const id=uid('inq'),t=now();
@@ -7356,8 +7365,19 @@ const due=await all("SELECT id FROM scout_requests WHERE status='open' AND expir
 if(due.length)await ENV.DB.batch(due.flatMap(({id})=>[q("UPDATE scout_requests SET status='expired',updated_at=? WHERE id=? AND status='open'",t,id),
 q("UPDATE scout_offers SET status='expired' WHERE request_id=? AND status='sent'",id)]));
 }
-const scoutOutbox=(id,userId,kind,title,body,path,t)=>q(`${OB}?,?,?,NULL,?,?,?,'pending',0,?)`,id,userId,kind,String(title).slice(0,200),body?String(body).slice(0,300):null,path,t);
+const scoutOutbox=(id,userId,kind,title,body,path,t)=>/^anon:/.test(userId)?q('SELECT 1'):q(`${OB}?,?,?,NULL,?,?,?,'pending',0,?)`,id,userId,kind,String(title).slice(0,200),body?String(body).slice(0,300):null,path,t);
 const leadsPath=companyId=>`/?mode=org&firm=${encodeURIComponent(companyId)}&tab=leads&leads=open`;
+function inqForm(body){
+if(!INQUIRY_TIMINGS.includes(body.timing))return{err:'Choose when you need it.'};
+const s=body.site||{};
+const site={street:clean(s.street,200),city:clean(s.city,100),county:clean(s.county,80),state:stateCode(s.state),zip:(String(s.zip||'').match(/^\d{5}$/)||[''])[0],parcel:clean(s.parcel,60),notes:clean(s.notes,1000)};
+if(!site.state||(!site.city&&!site.zip&&!site.county))return{err:'Give the site location: at least a city, county or ZIP, and the state.'};
+const c=body.contact||{};
+const contact={name:clean(c.name,120),email:clean(c.email,200),phone:clean(c.phone,40),preferred:['email','phone','text'].includes(c.preferred)?c.preferred:'email'};
+if(!contact.name||(!contact.email&&!contact.phone))return{err:'Add your name and an email or phone number.'};
+if(contact.email&&!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(contact.email))return{err:'Check your email address.'};
+return{site,contact};
+}
 async function createScoutRequest(me,body){
 if(!me.id)return fail('Sign in to send a request, so you can follow it and hear when a firm claims it.',401);
 await ensureScoutTables();
@@ -7366,14 +7386,7 @@ if(!idem)return fail('Missing request key. Refresh and try again.');
 const prior=await one('SELECT*FROM scout_requests WHERE user_id=? AND idem_key=?',me.id,idem);
 if(prior)return ok({request:await scoutOut(prior),duplicate:true});
 if(!PROPERTY_PROJECTS[body.projectType])return fail('Choose what the survey is for.');
-if(!INQUIRY_TIMINGS.includes(body.timing))return fail('Choose when you need it.');
-const s=body.site||{};
-const site={street:clean(s.street,200),city:clean(s.city,100),county:clean(s.county,80),state:stateCode(s.state),zip:(String(s.zip||'').match(/^\d{5}$/)||[''])[0],parcel:clean(s.parcel,60),notes:clean(s.notes,1000)};
-if(!site.state||(!site.city&&!site.zip&&!site.county))return fail('Give the site location: at least a city, county or ZIP, and the state.');
-const c=body.contact||{};
-const contact={name:clean(c.name,120),email:clean(c.email,200),phone:clean(c.phone,40),preferred:['email','phone','text'].includes(c.preferred)?c.preferred:'email'};
-if(!contact.name||(!contact.email&&!contact.phone))return fail('Add your name and an email or phone number.');
-if(contact.email&&!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(contact.email))return fail('Check your email address.');
+const f=inqForm(body);if(f.err)return fail(f.err);const{site,contact}=f;
 const message=clean(body.message,3000);
 if(!message)return fail('Describe the project in a sentence or two.');
 const recent=await one('SELECT COUNT(*)AS n FROM scout_requests WHERE user_id=? AND created_at>?',me.id,new Date(Date.now()-864e5).toISOString());
@@ -8030,7 +8043,7 @@ for(const id of jobIds){const j=await one('SELECT data FROM jobs WHERE id=?',id)
 return rows.filter(r=>ok.has(r.job_id));
 }
 async function staffList(companyId){
-return(await all(`SELECT m.user_id,m.role AS base_role,m.created_at,s.role AS scope_role,s.office_ids,p.username FROM company_members m LEFT JOIN member_scopes s ON s.company_id=m.company_id AND s.user_id=m.user_id LEFT JOIN profiles p ON p.user_id=m.user_id WHERE m.company_id=? AND m.removed_at IS NULL ORDER BY m.created_at`,companyId)).map(m=>{
+return(await all(`SELECT m.user_id,m.role AS base_role,m.created_at,s.role AS scope_role,s.office_ids,p.username FROM ${CMJ} LEFT JOIN profiles p ON p.user_id=m.user_id WHERE m.company_id=? AND m.removed_at IS NULL ORDER BY m.created_at`,companyId)).map(m=>{
 const role=m.scope_role||m.base_role;
 return{userId:m.user_id,username:m.username,role,roleLabel:STAFF_ROLE_LABELS[role]||role,officeIds:parse(m.office_ids,[]),capabilities:ROLE_CAPABILITIES[role]||[],since:m.created_at};
 });
@@ -8368,7 +8381,7 @@ const best=Math.max(0,...[...hit.values()].map(h=>h.tier));
 const offices=[...hit.entries()].filter(([,h])=>h.tier===best).map(([id,h])=>({id,label:h.label}));
 if(offices.length===1){
 const office=offices[0];
-const staff=(await all(`SELECT m.user_id,COALESCE(s.role,m.role)AS role,s.office_ids FROM company_members m LEFT JOIN member_scopes s ON s.company_id=m.company_id AND s.user_id=m.user_id WHERE m.company_id=? AND m.removed_at IS NULL`,companyId)).filter(m=>ROLE_CAPABILITIES[m.role]?.includes('inquiries')&&parse(m.office_ids,[]).includes(office.id));
+const staff=(await all(`SELECT m.user_id,COALESCE(s.role,m.role)AS role,s.office_ids FROM ${CMJ} WHERE m.company_id=? AND m.removed_at IS NULL`,companyId)).filter(m=>ROLE_CAPABILITIES[m.role]?.includes('inquiries')&&parse(m.office_ids,[]).includes(office.id));
 return{officeId:office.id,recipients:staff.length?staff.map(s=>s.user_id):[dest.intakeOwnerId],note:staff.length?`Routed to ${office.label} by its coverage`:`${office.label} covers this area; no one is assigned there, so the intake owner has it`};
 }
 return{officeId:null,recipients:[dest.intakeOwnerId],note:offices.length?`Several offices cover this area (${offices.map(o=>o.label).join(', ')}); the intake owner assigns it`:'No office lists this area; the intake owner assigns it'};
@@ -9287,7 +9300,7 @@ await audit(me,'crew.remove','firm',companyId,`@${row.username||userId}`);
 return ok({success:true});
 }
 async function planInterest(me,companyId,body){
-if(!(await canManage(me,companyId,'profile')))return fail('Only owners and managers can join a plan waiting list.',403);
+if(!(await canManage(me,companyId,'stats')))return fail('Only owners and managers can join a plan waiting list.',403);
 const plan=body.plan==='featured'?'featured':body.plan==='pro'?'pro':null;
 if(!plan)return fail('Choose a plan.');
 const email=clean(body.email,200).toLowerCase();
@@ -9477,11 +9490,11 @@ const by=Object.fromEntries(rows.map(r=>[r.plan,planOut(r)]));
 const cents=planCents(k);
 const interest=await all("SELECT type FROM partner_applications WHERE kind='pro' AND json_extract(details,'$.companyId')=?",companyId);
 return ok({pro:by.pro||null,featured:by.featured||null,prices:{pro:dollars(cents.pro),featured:dollars(cents.featured)},
-checkoutAvailable:!!k.stripeKey,smsAvailable:smsReady(k),canChange:caps.includes('profile'),headStartMinutes:HEAD_START_MIN,
+checkoutAvailable:!!k.stripeKey,smsAvailable:smsReady(k),canChange:caps.includes('stats'),headStartMinutes:HEAD_START_MIN,
 waitlist:[...new Set(interest.map(r=>r.type))]});
 }
 async function planCheckout(me,companyId,body){
-if(!(await canManage(me,companyId,'profile')))return fail('Only owners and managers can change the plan.',403);
+if(!(await canManage(me,companyId,'stats')))return fail('Only owners and managers can change the plan.',403);
 const plan=PLAN_NAMES[body.plan]?body.plan:null;
 if(!plan)return fail('Choose a plan.');
 await ensureOwnerTables();
@@ -9510,7 +9523,7 @@ return ok({url:s.url,sessionId:s.id});
 }catch(e){return fail(e.message||'Could not start checkout.',e.status===503?503:502);}
 }
 async function confirmCheckout(me,companyId,body){
-if(!(await firmCaps(me,companyId)))return fail('You do not manage this firm.',403);
+if(!(await canManage(me,companyId,'stats')))return fail('You do not manage this firm.',403);
 const id=clean(body.sessionId,200);
 if(!/^cs_[A-Za-z0-9_]+$/.test(id))return fail('Unknown checkout.');
 try{
@@ -9523,7 +9536,7 @@ return plan?ok({plan}):fail('Could not read this payment.',502);
 }catch(e){return fail(e.message||'Could not check the payment.',502);}
 }
 async function billingPortal(me,companyId){
-if(!(await canManage(me,companyId,'profile')))return fail('Only owners and managers can manage billing.',403);
+if(!(await canManage(me,companyId,'stats')))return fail('Only owners and managers can manage billing.',403);
 await ensureOwnerTables();
 const row=await one('SELECT stripe_customer FROM firm_plans WHERE company_id=? AND stripe_customer IS NOT NULL ORDER BY updated_at DESC LIMIT 1',companyId);
 if(!row)return fail('No billing account yet.',404);
@@ -10044,9 +10057,9 @@ await run(`INSERT INTO partner_members(org_id,user_id,username,role,created_at)V
 await notify([p.user_id],`You were added to ${a.org.name}`,'Open the Vendor Studio to help with products and inquiries.','/studio/vendor',`vteam:${orgId}:${p.user_id}`);
 return ok({success:true});
 }
+const ownerGate=async(me,orgId)=>{const a=await studioGate(me,orgId);return a.res?a:['owner','admin'].includes(a.role)?a:{res:fail('Only the owner can change the plan.',403)};};
 async function partnerCheckout(me,orgId,body){
-const a=await studioGate(me,orgId);if(a.res)return a.res;
-if(!['owner','admin'].includes(a.role))return fail('Only the owner can change the plan.',403);
+const a=await ownerGate(me,orgId);if(a.res)return a.res;
 const plan=body.plan!=='beta'&&PARTNER_PLANS[a.org.kind].includes(body.plan)?body.plan:null;
 if(!plan)return fail('Choose a plan.');
 const cents=plan==='featured'?a.prog.settings.featuredPriceCents:a.prog.settings.priceCents;
@@ -10060,7 +10073,7 @@ return ok({url:s.url});
 }catch(e){return fail(e.message||'Could not start checkout.',502);}
 }
 async function partnerBillingPortal(me,orgId){
-const a=await studioGate(me,orgId);if(a.res)return a.res;
+const a=await ownerGate(me,orgId);if(a.res)return a.res;
 if(!a.org.stripe_customer)return fail('No billing account yet.',404);
 try{return ok({url:(await stripeApi('POST','billing_portal/sessions',{customer:a.org.stripe_customer,return_url:`${PUBLIC_BASE}/?mode=studio-${a.org.kind}&tab=plan`})).url});}
 catch(e){return fail(e.message||'Could not open billing.',502);}
@@ -11212,6 +11225,14 @@ q("UPDATE mx_matches SET notify='sent' WHERE user_id=? AND notify='digest'",u.us
 await run('DELETE FROM mx_runs WHERE at<?',mxAgo(14));return{queued,digests,...await processRecoEvents(15)};}
 async function mxRoute(me,m,url,body,at,getP){const P=url.pathname;if(!/^\/api\/(mx|td)\/|^\/api\/admin\/mx(\/|$)/.test(P))return undefined;await mxTables();
 if(P.startsWith('/api/admin/mx'))return me.isAdmin?mxAdmin(me,m,url,body,at):fail('Admins only',403);if(!me.id)return NS();return(P.startsWith('/api/td/')?mxTd:mxSeekerRoute)(me,m,url,body,at,getP);}
+async function exchangeLink(request,url){
+const sec=await ENV.SECRETS?.get('EXCHANGE_LINK_SECRET').catch(()=>null),k=request.headers.get('x-exchange-key')||'';
+if(!sec||sec.length<20||k!==sec)return fail('Not allowed',403);
+const u=clean(url.searchParams.get('user'),80);if(!u)return fail('Missing user');
+const companies=await all(`SELECT id,json_extract(data,'$.name')AS name,'owner' AS role FROM companies WHERE owner_id=?1 UNION SELECT m.company_id,(SELECT json_extract(data,'$.name')FROM companies WHERE id=m.company_id),COALESCE(s.role,m.role)FROM ${CMJ} WHERE m.user_id=?1 AND m.removed_at IS NULL`,u).catch(()=>[]);
+const orgs=await all("SELECT o.id,o.kind,o.name,CASE WHEN o.owner_id=?1 THEN 'owner' ELSE m.role END AS role FROM partner_orgs o LEFT JOIN partner_members m ON m.org_id=o.id AND m.user_id=?1 AND m.removed_at IS NULL WHERE o.status='active' AND(o.owner_id=?1 OR m.user_id IS NOT NULL)",u).catch(()=>[]);
+return ok({known:!!(await one('SELECT 1 AS y FROM profiles WHERE user_id=?',u)),companies,orgs});
+}
 async function coreRoute(request){
 const url=new URL(request.url);
 const path=url.pathname.replace(/\/+$/,'');
@@ -11259,9 +11280,11 @@ await run('DELETE FROM client_errors WHERE id NOT IN(SELECT id FROM client_error
 return ok({});
 }
 if(at('/api/admin/log/:id/undo')&&m==='POST')return adminUndo(me,p.id);
+if(at('/api/exchange/link')&&m==='GET')return exchangeLink(request,url);
 if(at('/api/maintenance/run')&&m==='POST'){
 const keys=await apiKeys();
 if(!me.isAdmin&&(!keys.schedulerKey||![request.headers.get('x-scheduler-key'),request.headers.get('authorization')].some(v=>v&&(v===keys.schedulerKey||v===`Bearer ${keys.schedulerKey}`))))return fail('Not allowed',403);
+if(request.headers.get('x-scheduler-key'))await run(KVSQL,'scheduler_last','1',now());
 await maybeAutoRefresh();
 const result=await ownerMaintenance();
 const jobs=await jobsReconcile();
@@ -11371,6 +11394,7 @@ if(at('/api/follows/:id'))return m==='PUT'?setFollow(me,p.id,true):m==='DELETE'?
 if(at('/api/admin/market'))return m==='GET'?marketAdminGet(me):m==='PUT'?marketAdminPut(me,body):null;
 if(at('/api/admin/keys'))return m==='GET'?adminGetKeys(me):m==='PUT'?adminPutKeys(me,body):null;
 if(at('/api/admin/keys/test-ai')&&m==='POST')return adminTestAi(me);
+if(at('/api/admin/scheduler/deploy')&&m==='POST')return adminDeployScheduler(me,body);
 if(at('/api/usage')&&m==='POST')return trackUsage(body,me);
 if(at('/api/admin/stats')&&m==='GET')return adminStats(me);
 if(at('/api/userdata')&&m==='GET')return getUserData(me);
@@ -11429,7 +11453,7 @@ return new Response(JSON.stringify(out),{status:200,headers:academyHeaders(reque
 export const DIR_STATES=['AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD',
 'MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC',
 'SD','TN','TX','UT','VT','VA','WA','WV','WI','WY'];
-const DIR_STATE_FIPS={AL:'01',AK:'02',AZ:'04',AR:'05',CA:'06',CO:'08',CT:'09',DE:'10',FL:'12',GA:'13',HI:'15',ID:'16',IL:'17',IN:'18',
+export const DIR_STATE_FIPS={AL:'01',AK:'02',AZ:'04',AR:'05',CA:'06',CO:'08',CT:'09',DE:'10',FL:'12',GA:'13',HI:'15',ID:'16',IL:'17',IN:'18',
 IA:'19',KS:'20',KY:'21',LA:'22',ME:'23',MD:'24',MA:'25',MI:'26',MN:'27',MS:'28',MO:'29',MT:'30',NE:'31',NV:'32',NH:'33',NJ:'34',
 NM:'35',NY:'36',NC:'37',ND:'38',OH:'39',OK:'40',OR:'41',PA:'42',RI:'44',SC:'45',SD:'46',TN:'47',TX:'48',UT:'49',VT:'50',VA:'51',
 WA:'53',WV:'54',WI:'55',WY:'56'};
@@ -11443,9 +11467,8 @@ uas_mapping:'Drone (UAS) Mapping',gis_mapping:'GIS Mapping',
 export const DIR_SERVICE_TO_PROJECT={boundary:'boundary',lot_line_staking:'fence',residential_transaction:'purchase',plot_site_plan:'build',
 elevation_certificate:'flood',subdivision:'split',boundary_dispute_support:'dispute',alta_nsps:'commercial',topographic:'topo',
 construction_staking:'construction',as_built:'construction'};
-const DIR_MAPPING_ONLY=new Set(['gis_mapping','uas_mapping','lidar_scanning']);
-const DIR_COMPONENT_CAPS={projectFit:30,stateWork:25,coverage:20,contactability:15,corroboration:10};
-const DIR_ENUM={
+export const DIR_COMPONENT_CAPS={projectFit:30,stateWork:25,coverage:20,contactability:15,corroboration:10};
+export const DIR_ENUM={
 sourceType:['regulator_rule','regulator_record','business_registry','company_site','association','public_project','independent_reference','company_confirmation','geocoder'],
 visibility:['public','internal'],
 officeKind:['headquarters','branch','service_base','mailing'],
@@ -11464,10 +11487,9 @@ clientType:['residential','commercial','industrial','public_sector','utilities',
 };
 const DIR_CRED_TO_APP={active:'verified',restricted:'verified',filed:'verified',expired:'expired',inactive:'expired',suspended:'rejected',revoked:'rejected',unknown:'pending'};
 const DIR_LAPSED=new Set(['expired','inactive','suspended','revoked']);
-const DIR_REGULATOR_ONLY=new Set(['regulator_rule','regulator_record','business_registry','geocoder']);
 const DIR_RECHECK_DAYS=90;
 const DIR_MAX_COMPANIES=150;
-const RX={
+export const RX={
 key:/^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/,
 date:/^\d{4}-\d{2}-\d{2}$/,
 ts:/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/,
@@ -11479,232 +11501,8 @@ fips:/^\d{5}$/,
 edition:/^[0-9A-Za-z._-]{1,40}$/,
 };
 const okDate=s=>typeof s==='string'&&RX.date.test(s)&&!Number.isNaN(Date.parse(`${s}T00:00:00Z`))&&new Date(`${s}T00:00:00Z`).toISOString().slice(0,10)===s;
-const okTs=s=>typeof s==='string'&&RX.ts.test(s)&&!Number.isNaN(Date.parse(s));
 const okUrl=s=>{if(typeof s!=='string'||s.length>500||!/^https?:\/\//i.test(s))return false;try{new URL(s);return true;}catch{return false;}};
 export const dirScore=c=>Math.round(Object.entries(DIR_COMPONENT_CAPS).reduce((t,[k,cap])=>t+(Number(c?.[k])||0)*cap,0)*10)/10;
-export function validateDirImport(p){
-const errors=[],warnings=[];
-let ck=null;
-const err=(path,message)=>errors.push({companyKey:ck,path,message});
-const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
-const obj=(v,path,keys)=>{
-if(!isObj(v)){err(path,'must be an object');return false;}
-for(const k of Object.keys(v))if(!keys.includes(k))err(`${path}/${k}`,'is not part of the import contract');
-return true;
-};
-const str=(v,path,{max=500,nullable=false,re=null,min=1}={})=>{
-if(v===null&&nullable)return true;
-if(typeof v!=='string'){err(path,nullable?'must be a string or null':'must be a string');return false;}
-if(v.trim().length<min){err(path,'must not be empty');return false;}
-if(v.length>max){err(path,`must be at most ${max} characters`);return false;}
-if(re&&!re.test(v)){err(path,'has the wrong format');return false;}
-return true;
-};
-const en=(v,path,list,nullable=false)=>{if(v===null&&nullable)return true;if(!list.includes(v)){err(path,`must be one of: ${list.join(', ')}`);return false;}return true;};
-const arr=(v,path,max=500)=>{if(!Array.isArray(v)){err(path,'must be an array');return false;}if(v.length>max){err(path,`has more than ${max} items`);return false;}return true;};
-const ts=(v,path)=>{if(!okTs(v))err(path,'must be an ISO 8601 timestamp with a timezone');};
-const day=(v,path,nullable=false)=>{if(v===null&&nullable)return;if(!okDate(v))err(path,'must be a YYYY-MM-DD date');};
-const url=(v,path,nullable=true)=>{if(v===null&&nullable)return;if(!okUrl(v))err(path,'must be an http(s) URL');};
-const st=(v,path)=>en(v,path,DIR_STATES);
-if(!obj(p,'',['schemaVersion','batchKey','mode','createdAt','companies']))return{errors,warnings,counts:null};
-if(p.schemaVersion!=='1.0')err('/schemaVersion','must be "1.0"');
-str(p.batchKey,'/batchKey',{re:RX.key,max:80});
-if(p.mode!=='upsert')err('/mode','must be "upsert"');
-ts(p.createdAt,'/createdAt');
-if(!arr(p.companies,'/companies',DIR_MAX_COMPANIES))return{errors,warnings,counts:null};
-if(!p.companies.length)err('/companies','must contain at least one company');
-const seenCompany=new Set(),rankSlots=new Map(),counts={companies:0,states:{}};
-p.companies.forEach((c,i)=>{
-ck=isObj(c)&&typeof c.companyKey==='string'?c.companyKey:`#${i}`;
-const base=`/companies/${i}`;
-if(!obj(c,base,['companyKey','displayName','legalName','aliases','parentCompanyKey','country','businessType','websiteUrl','description','foundedYear',
-'clientTypes','externalIds','contact','offices','serviceAreas','services','credentials','stateReviews','shortlistPlacements','sources','fieldEvidence']))return;
-counts.companies++;
-if(str(c.companyKey,`${base}/companyKey`,{re:RX.key,max:80})){if(seenCompany.has(c.companyKey))err(`${base}/companyKey`,'is used by more than one company in this batch');seenCompany.add(c.companyKey);}
-str(c.displayName,`${base}/displayName`,{max:200});
-str(c.legalName,`${base}/legalName`,{max:200,nullable:true});
-str(c.parentCompanyKey,`${base}/parentCompanyKey`,{re:RX.key,max:80,nullable:true});
-if(c.country!=='US')err(`${base}/country`,'must be "US"');
-en(c.businessType,`${base}/businessType`,DIR_ENUM.businessType);
-url(c.websiteUrl,`${base}/websiteUrl`);
-str(c.description,`${base}/description`,{max:2000,nullable:true});
-if(c.foundedYear!==null&&!(Number.isInteger(c.foundedYear)&&c.foundedYear>=1700&&c.foundedYear<=new Date().getUTCFullYear()))err(`${base}/foundedYear`,'must be a year or null');
-if(arr(c.clientTypes,`${base}/clientTypes`,10))c.clientTypes.forEach((t,j)=>en(t,`${base}/clientTypes/${j}`,DIR_ENUM.clientType));
-const sources=new Map();
-if(arr(c.sources,`${base}/sources`,300))c.sources.forEach((s,j)=>{
-const sp=`${base}/sources/${j}`;
-if(!obj(s,sp,['sourceKey','type','publisher','url','recordLocator','retrievedAt','sourceEffectiveOn','factSummary','visibility']))return;
-if(str(s.sourceKey,`${sp}/sourceKey`,{re:RX.key,max:80})){if(sources.has(s.sourceKey))err(`${sp}/sourceKey`,'is duplicated');sources.set(s.sourceKey,s);}
-en(s.type,`${sp}/type`,DIR_ENUM.sourceType);str(s.publisher,`${sp}/publisher`,{max:200});url(s.url,`${sp}/url`);
-str(s.recordLocator,`${sp}/recordLocator`,{max:300,nullable:true});ts(s.retrievedAt,`${sp}/retrievedAt`);day(s.sourceEffectiveOn,`${sp}/sourceEffectiveOn`,true);
-str(s.factSummary,`${sp}/factSummary`,{max:1000});en(s.visibility,`${sp}/visibility`,DIR_ENUM.visibility);
-if(s.url===null&&!s.recordLocator)err(sp,'needs a URL or a record locator');
-});
-const refs=(v,path,{required=false}={})=>{
-if(!arr(v,path,50))return[];
-v.forEach((r,j)=>{if(typeof r!=='string'||!sources.has(r))err(`${path}/${j}`,`source "${r}" is not in this company's sources`);});
-if(required&&!v.length)err(path,'needs at least one source');
-return v.filter(r=>sources.has(r)).map(r=>sources.get(r));
-};
-const contact=(v,path,required)=>{
-if(v===null){if(required)err(path,'is required');return false;}
-if(!obj(v,path,['phoneE164','publicEmail','contactUrl','quoteUrl','sourceRefs']))return false;
-if(v.phoneE164!==null&&!RX.phone.test(String(v.phoneE164)))err(`${path}/phoneE164`,'must be a US number in E.164 format (+15125550194)');
-if(v.publicEmail!==null&&!(typeof v.publicEmail==='string'&&RX.email.test(v.publicEmail)&&v.publicEmail.length<=200))err(`${path}/publicEmail`,'must be an email address or null');
-url(v.contactUrl,`${path}/contactUrl`);url(v.quoteUrl,`${path}/quoteUrl`);
-const any=!!(v.phoneE164||v.publicEmail||v.contactUrl||v.quoteUrl);
-refs(v.sourceRefs,`${path}/sourceRefs`,{required:any});
-return any;
-};
-if(arr(c.aliases,`${base}/aliases`,20))c.aliases.forEach((a,j)=>{const ap=`${base}/aliases/${j}`;if(obj(a,ap,['name','kind','sourceRefs'])){str(a.name,`${ap}/name`,{max:200});en(a.kind,`${ap}/kind`,DIR_ENUM.aliasKind);refs(a.sourceRefs,`${ap}/sourceRefs`,{required:true});}});
-if(arr(c.externalIds,`${base}/externalIds`,20))c.externalIds.forEach((x,j)=>{const xp=`${base}/externalIds/${j}`;if(obj(x,xp,['namespace','value','sourceRefs'])){str(x.namespace,`${xp}/namespace`,{max:80});str(x.value,`${xp}/value`,{max:120});refs(x.sourceRefs,`${xp}/sourceRefs`,{required:true});}});
-const companyContact=contact(c.contact,`${base}/contact`,false);
-const offices=new Map();
-let officeContact=false;
-if(arr(c.offices,`${base}/offices`,50))c.offices.forEach((o,j)=>{
-const op=`${base}/offices/${j}`;
-if(!obj(o,op,['officeKey','kind','label','street1','street2','city','state','postalCode','countyFips','latitude','longitude','geocodePrecision','addressVisibility','acceptsWalkIns','contact','sourceRefs']))return;
-if(str(o.officeKey,`${op}/officeKey`,{re:RX.key,max:80})){if(offices.has(o.officeKey))err(`${op}/officeKey`,'is duplicated');offices.set(o.officeKey,o);}
-en(o.kind,`${op}/kind`,DIR_ENUM.officeKind);str(o.label,`${op}/label`,{max:120,nullable:true});
-str(o.street1,`${op}/street1`,{max:200,nullable:true});str(o.street2,`${op}/street2`,{max:200,nullable:true});
-str(o.city,`${op}/city`,{max:120});st(o.state,`${op}/state`);
-if(o.postalCode!==null&&!(typeof o.postalCode==='string'&&RX.zip.test(o.postalCode)))err(`${op}/postalCode`,'must be a 5-digit ZIP (or ZIP+4) as text');
-if(o.countyFips!==null&&!(typeof o.countyFips==='string'&&RX.fips.test(o.countyFips)&&o.countyFips.startsWith(DIR_STATE_FIPS[o.state]||'--')))err(`${op}/countyFips`,"must be a 5-digit county FIPS code in the office's state");
-const hasLat=o.latitude!==null,hasLng=o.longitude!==null;
-if(hasLat!==hasLng)err(op,'needs both latitude and longitude, or neither');
-if(hasLat&&!(typeof o.latitude==='number'&&o.latitude>=17&&o.latitude<=72))err(`${op}/latitude`,'is outside the US');
-if(hasLng&&!(typeof o.longitude==='number'&&o.longitude>=-180&&o.longitude<=-64))err(`${op}/longitude`,'is outside the US');
-en(o.geocodePrecision,`${op}/geocodePrecision`,DIR_ENUM.geocodePrecision);en(o.addressVisibility,`${op}/addressVisibility`,DIR_ENUM.addressVisibility);
-if(o.geocodePrecision==='none'&&hasLat)err(`${op}/geocodePrecision`,'is "none" but coordinates are given');
-if(o.acceptsWalkIns!==null&&typeof o.acceptsWalkIns!=='boolean')err(`${op}/acceptsWalkIns`,'must be true, false or null');
-if(contact(o.contact,`${op}/contact`,false))officeContact=true;
-refs(o.sourceRefs,`${op}/sourceRefs`,{required:true});
-});
-const areas=new Map();
-if(arr(c.serviceAreas,`${base}/serviceAreas`,100))c.serviceAreas.forEach((a,j)=>{
-const ap=`${base}/serviceAreas/${j}`;
-if(!obj(a,ap,['areaKey','state','kind','countyFipsCodes','cityNames','zipCodes','regionLabel','officeKeys','serviceCodes','sourceRefs','checkedAt']))return;
-if(str(a.areaKey,`${ap}/areaKey`,{re:RX.key,max:80})){if(areas.has(a.areaKey))err(`${ap}/areaKey`,'is duplicated');areas.set(a.areaKey,a);}
-st(a.state,`${ap}/state`);en(a.kind,`${ap}/kind`,DIR_ENUM.areaKind);
-const lists=['countyFipsCodes','cityNames','zipCodes'].map(k=>arr(a[k],`${ap}/${k}`,400));
-if(lists.every(Boolean)){
-a.countyFipsCodes.forEach((f,k)=>{if(!(typeof f==='string'&&RX.fips.test(f)&&f.startsWith(DIR_STATE_FIPS[a.state]||'--')))err(`${ap}/countyFipsCodes/${k}`,"must be a 5-digit county FIPS code in the area's state");});
-a.cityNames.forEach((n,k)=>str(n,`${ap}/cityNames/${k}`,{max:120}));
-a.zipCodes.forEach((z,k)=>{if(!(typeof z==='string'&&RX.zip5.test(z)))err(`${ap}/zipCodes/${k}`,'must be a 5-digit ZIP as text');});
-const need={counties:'countyFipsCodes',cities:'cityNames',zip_codes:'zipCodes',named_region:'countyFipsCodes'}[a.kind];
-if(a.kind==='statewide'&&(a.countyFipsCodes.length||a.cityNames.length||a.zipCodes.length))err(ap,'a statewide area must not list counties, cities or ZIP codes');
-if(need&&!a[need].length)err(`${ap}/${need}`,a.kind==='named_region'?'a named region must be resolved to county FIPS codes during research':`must list at least one entry for a "${a.kind}" area`);
-}
-str(a.regionLabel,`${ap}/regionLabel`,{max:120,nullable:true});
-if(a.kind==='named_region'&&!a.regionLabel)err(`${ap}/regionLabel`,'is required for a named region');
-if(arr(a.officeKeys,`${ap}/officeKeys`,50))a.officeKeys.forEach((k,m)=>{if(!offices.has(k))err(`${ap}/officeKeys/${m}`,`office "${k}" is not in this company's offices`);});
-if(arr(a.serviceCodes,`${ap}/serviceCodes`,19))a.serviceCodes.forEach((s,m)=>en(s,`${ap}/serviceCodes/${m}`,Object.keys(DIR_SERVICE_LABELS)));
-const srcs=refs(a.sourceRefs,`${ap}/sourceRefs`,{required:true});
-if(a.kind==='statewide'&&srcs.length&&srcs.every(s=>DIR_REGULATOR_ONLY.has(s.type)))err(`${ap}/sourceRefs`,'statewide coverage needs evidence beyond regulator or registry records');
-ts(a.checkedAt,`${ap}/checkedAt`);
-});
-const serviceCodes=new Set();
-if(arr(c.services,`${base}/services`,40))c.services.forEach((s,j)=>{
-const sp=`${base}/services/${j}`;
-if(!obj(s,sp,['code','originalLabel','areaKeys','sourceRefs']))return;
-if(en(s.code,`${sp}/code`,Object.keys(DIR_SERVICE_LABELS)))serviceCodes.add(s.code);
-str(s.originalLabel,`${sp}/originalLabel`,{max:200,nullable:true});
-if(arr(s.areaKeys,`${sp}/areaKeys`,100))s.areaKeys.forEach((k,m)=>{if(!areas.has(k))err(`${sp}/areaKeys/${m}`,`service area "${k}" is not in this company's service areas`);});
-refs(s.sourceRefs,`${sp}/sourceRefs`,{required:true});
-});
-const creds=new Map();
-if(arr(c.credentials,`${base}/credentials`,100))c.credentials.forEach((r,j)=>{
-const rp=`${base}/credentials/${j}`;
-if(!obj(r,rp,['credentialKey','state','issuer','kind','holderType','holderName','credentialTypeRaw','number','statusRaw','status','issuedOn','expiresOn','checkedAt','affiliation','officeKeys','credentialSourceRefs','affiliationSourceRefs']))return;
-if(str(r.credentialKey,`${rp}/credentialKey`,{re:RX.key,max:80})){if(creds.has(r.credentialKey))err(`${rp}/credentialKey`,'is duplicated');creds.set(r.credentialKey,r);}
-st(r.state,`${rp}/state`);str(r.issuer,`${rp}/issuer`,{max:200});en(r.kind,`${rp}/kind`,DIR_ENUM.credKind);en(r.holderType,`${rp}/holderType`,DIR_ENUM.holderType);
-if(r.kind==='individual_license'&&r.holderType!=='individual')err(`${rp}/holderType`,'must be "individual" for an individual license');
-str(r.holderName,`${rp}/holderName`,{max:200});str(r.credentialTypeRaw,`${rp}/credentialTypeRaw`,{max:200});
-str(r.number,`${rp}/number`,{max:60,nullable:true});
-str(r.statusRaw,`${rp}/statusRaw`,{max:200});en(r.status,`${rp}/status`,DIR_ENUM.credStatus);
-day(r.issuedOn,`${rp}/issuedOn`,true);day(r.expiresOn,`${rp}/expiresOn`,true);ts(r.checkedAt,`${rp}/checkedAt`);
-en(r.affiliation,`${rp}/affiliation`,DIR_ENUM.affiliation);
-if(arr(r.officeKeys,`${rp}/officeKeys`,50))r.officeKeys.forEach((k,m)=>{if(!offices.has(k))err(`${rp}/officeKeys/${m}`,`office "${k}" is not in this company's offices`);});
-refs(r.credentialSourceRefs,`${rp}/credentialSourceRefs`,{required:true});
-refs(r.affiliationSourceRefs,`${rp}/affiliationSourceRefs`,{required:r.holderType==='individual'&&r.affiliation!=='unknown'});
-if(r.status==='active'&&r.expiresOn&&okDate(r.expiresOn)&&r.expiresOn<new Date().toISOString().slice(0,10))err(`${rp}/status`,'is "active" but the expiration date has passed');
-});
-const reviews=new Map();
-if(arr(c.stateReviews,`${base}/stateReviews`,50))c.stateReviews.forEach((r,j)=>{
-const rp=`${base}/stateReviews/${j}`;
-if(!obj(r,rp,['state','ruleVersion','decision','credentialKeys','serviceAreaKeys','ruleSourceRefs','reviewerRef','reviewedAt','recheckBy','reasonCodes']))return;
-if(st(r.state,`${rp}/state`)){if(reviews.has(r.state))err(`${rp}/state`,'has more than one review');reviews.set(r.state,r);}
-str(r.ruleVersion,`${rp}/ruleVersion`,{max:40});en(r.decision,`${rp}/decision`,DIR_ENUM.decision);
-const rc=arr(r.credentialKeys,`${rp}/credentialKeys`,50)?r.credentialKeys.map((k,m)=>{const x=creds.get(k);if(!x)err(`${rp}/credentialKeys/${m}`,`credential "${k}" is not in this company's credentials`);else if(x.state!==r.state)err(`${rp}/credentialKeys/${m}`,`credential "${k}" is for ${x.state}, not ${r.state}`);return x;}).filter(Boolean):[];
-const ra=arr(r.serviceAreaKeys,`${rp}/serviceAreaKeys`,100)?r.serviceAreaKeys.map((k,m)=>{const x=areas.get(k);if(!x)err(`${rp}/serviceAreaKeys/${m}`,`service area "${k}" is not in this company's service areas`);else if(x.state!==r.state)err(`${rp}/serviceAreaKeys/${m}`,`service area "${k}" is in ${x.state}, not ${r.state}`);return x;}).filter(Boolean):[];
-refs(r.ruleSourceRefs,`${rp}/ruleSourceRefs`,{required:true});
-str(r.reviewerRef,`${rp}/reviewerRef`,{max:120});ts(r.reviewedAt,`${rp}/reviewedAt`);day(r.recheckBy,`${rp}/recheckBy`);
-if(arr(r.reasonCodes,`${rp}/reasonCodes`,30))r.reasonCodes.forEach((x,m)=>str(x,`${rp}/reasonCodes/${m}`,{max:60,re:/^[a-z0-9_.-]+$/}));
-if(r.decision==='verified'){
-if(!rc.some(x=>x.status==='active'||x.status==='filed'))err(rp,`verified for ${r.state} needs an active or filed credential in that state`);
-if(rc.some(x=>x.holderType==='individual'&&(x.affiliation==='unknown'||!x.affiliationSourceRefs?.length))&&!rc.some(x=>x.holderType==='company'&&(x.status==='active'||x.status==='filed')))
-err(rp,'an individual license used for verification needs a documented link to the firm');
-const inState=[...offices.values()].some(o=>o.state===r.state&&o.kind!=='mailing');
-if(!ra.length&&!inState)err(rp,`verified for ${r.state} needs an office there or a documented service area there`);
-if(![...serviceCodes].some(s=>!DIR_MAPPING_ONLY.has(s)))err(rp,'verified needs a documented land surveying service (GIS, drone or scanning alone is not enough)');
-if(!companyContact&&!officeContact)err(rp,'verified needs a published phone, email, or contact or quote URL');
-if(!(Array.isArray(c.fieldEvidence)&&c.fieldEvidence.some(f=>f?.jsonPointer==='/displayName'&&f.sourceRefs?.length)))err(rp,'verified needs sourced evidence for the business identity (/displayName)');
-}
-});
-if(arr(c.fieldEvidence,`${base}/fieldEvidence`,200))c.fieldEvidence.forEach((f,j)=>{
-const fp=`${base}/fieldEvidence/${j}`;
-if(!obj(f,fp,['jsonPointer','sourceRefs']))return;
-if(str(f.jsonPointer,`${fp}/jsonPointer`,{max:200,re:/^(\/[^/]+)+$/})){
-const target=f.jsonPointer.split('/').slice(1).reduce((v,k)=>(v===undefined||v===null?undefined:v[k.replace(/~1/g,'/').replace(/~0/g,'~')]),c);
-if(target===undefined)err(`${fp}/jsonPointer`,'does not point at a field in this company');
-}
-refs(f.sourceRefs,`${fp}/sourceRefs`,{required:true});
-});
-const evidenced=ptr=>Array.isArray(c.fieldEvidence)&&c.fieldEvidence.some(f=>f?.jsonPointer===ptr&&f.sourceRefs?.length);
-if(!evidenced('/displayName'))err(`${base}/fieldEvidence`,'needs sources for /displayName (public identity)');
-if(c.websiteUrl&&!evidenced('/websiteUrl'))err(`${base}/fieldEvidence`,'needs sources for /websiteUrl');
-const editions=new Set();
-if(arr(c.shortlistPlacements,`${base}/shortlistPlacements`,50))c.shortlistPlacements.forEach((pl,j)=>{
-const pp=`${base}/shortlistPlacements/${j}`;
-if(!obj(pl,pp,['state','edition','methodologyVersion','status','rank','components','sourceRefsByComponent','rationale','selectedAt']))return;
-st(pl.state,`${pp}/state`);str(pl.edition,`${pp}/edition`,{re:RX.edition,max:40});str(pl.methodologyVersion,`${pp}/methodologyVersion`,{max:40});
-const slot=`${pl.state}|${pl.edition}`;
-if(editions.has(slot))err(pp,`has more than one placement for ${pl.state} in edition ${pl.edition}`);editions.add(slot);
-en(pl.status,`${pp}/status`,DIR_ENUM.placementStatus);
-if(pl.status==='selected'){
-if(!(Number.isInteger(pl.rank)&&pl.rank>=1&&pl.rank<=10))err(`${pp}/rank`,'must be a whole number from 1 to 10 for a selected firm');
-else{
-const k=`${slot}|${pl.rank}`;
-if(rankSlots.has(k)&&rankSlots.get(k)!==ck)err(`${pp}/rank`,`rank ${pl.rank} in ${pl.state} ${pl.edition} is also given to ${rankSlots.get(k)}`);
-rankSlots.set(k,ck);
-}
-}else if(pl.rank!==null)err(`${pp}/rank`,'must be null for an alternate');
-if(obj(pl.components,`${pp}/components`,Object.keys(DIR_COMPONENT_CAPS)))for(const k of Object.keys(DIR_COMPONENT_CAPS))if(![0,0.5,1].includes(pl.components[k]))err(`${pp}/components/${k}`,'must be 0, 0.5 or 1 (no, partial or strong evidence)');
-if(obj(pl.sourceRefsByComponent,`${pp}/sourceRefsByComponent`,Object.keys(DIR_COMPONENT_CAPS)))for(const k of Object.keys(DIR_COMPONENT_CAPS)){
-refs(pl.sourceRefsByComponent[k],`${pp}/sourceRefsByComponent/${k}`,{required:Number(pl.components?.[k])>0});
-}
-str(pl.rationale,`${pp}/rationale`,{max:2000});ts(pl.selectedAt,`${pp}/selectedAt`);
-const rv=reviews.get(pl.state);
-if(!rv||rv.decision!=='verified')err(pp,`a shortlist placement in ${pl.state} needs a verified state review for ${pl.state}`);
-if(DIR_STATES.includes(pl.state)){const s=(counts.states[pl.state]||={selected:0,alternates:0});if(pl.status==='selected')s.selected++;else if(pl.status==='alternate')s.alternates++;}
-});
-});
-ck=null;
-const byState=new Map();
-for(const c of p.companies)for(const pl of(Array.isArray(c?.shortlistPlacements)?c.shortlistPlacements:[])){
-if(pl?.status!=='selected'||!Number.isInteger(pl.rank))continue;
-const k=`${pl.state}|${pl.edition}`;
-if(!byState.has(k))byState.set(k,[]);
-byState.get(k).push({key:c.companyKey,rank:pl.rank,score:dirScore(pl.components),sw:pl.components?.stateWork,pf:pl.components?.projectFit});
-}
-for(const[k,list]of byState){
-const sorted=[...list].sort((a,b)=>b.score-a.score||(b.sw-a.sw)||(b.pf-a.pf)||String(a.key).localeCompare(String(b.key)));
-const byRank=[...list].sort((a,b)=>a.rank-b.rank);
-if(sorted.some((x,i)=>x.key!==byRank[i].key))warnings.push({companyKey:null,path:k,message:`Ranks in ${k.replace('|',' ')} don't follow the computed scores and tie-breaks. Check the cutoff review.`});
-}
-for(const[s,v]of Object.entries(counts.states))if(v.selected<10)warnings.push({companyKey:null,path:s,message:`${s} has ${v.selected} selected firm${v.selected===1?'':'s'} in this batch (fewer than 10). Record the shortfall reason.`});
-return{errors,warnings,counts};
-}
 let dirTablesReadyFor=null;
 async function ensureDirTables(){
 if(dirTablesReadyFor===ENV.DB)return;
@@ -12080,10 +11878,25 @@ const tally=k=>out.filter(r=>r.plan?.action===k).length;
 return{id:b.id,status:b.status,createdAt:b.created_at,username:b.username,approvedAt:b.approved_at,committedAt:b.committed_at,undoneAt:b.undone_at,
 counts:parse(b.counts,{}),warnings:parse(b.warnings,[]),summary:{create:tally('create'),update:tally('update'),review:tally('review'),rejected:tally('rejected'),uniqueCompanies:out.length},states,rows:out};
 }
+const DIR_CO_KEYS=['companyKey','displayName','legalName','aliases','parentCompanyKey','country','businessType','websiteUrl','description','foundedYear','clientTypes','externalIds','contact','offices','serviceAreas','services','credentials','stateReviews','shortlistPlacements','sources','fieldEvidence'];
+function dirShape(p){
+const e=[],o=v=>v&&typeof v==='object'&&!Array.isArray(v),add=(path,message,companyKey=null)=>e.push({companyKey,path,message});
+if(!o(p))return[{companyKey:null,path:'',message:'must be an object'}];
+if(typeof p.batchKey!=='string'||!RX.key.test(p.batchKey))add('/batchKey','has the wrong format');
+if(!Array.isArray(p.companies)||!p.companies.length||p.companies.length>DIR_MAX_COMPANIES){add('/companies',`must list 1 to ${DIR_MAX_COMPANIES} companies`);return e;}
+const seen=new Set();
+p.companies.forEach((c,i)=>{const b=`/companies/${i}`;if(!o(c))return add(b,'must be an object');const ck=String(c.companyKey);
+for(const k of Object.keys(c))if(!DIR_CO_KEYS.includes(k))add(`${b}/${k}`,'is not part of the import contract',ck);
+if(typeof c.companyKey!=='string'||!RX.key.test(c.companyKey)||seen.has(c.companyKey))add(`${b}/companyKey`,'is missing, malformed or used twice',ck);seen.add(c.companyKey);
+if(typeof c.displayName!=='string'||!c.displayName.trim())add(`${b}/displayName`,'must be a name',ck);
+for(const k of['offices','serviceAreas','services','credentials','stateReviews','shortlistPlacements','sources','fieldEvidence'])if(!Array.isArray(c[k])||!c[k].every(o))add(`${b}/${k}`,'must be a list of objects',ck);});
+return e;
+}
 async function dirStageBatch(me,body){
 const payload=body?.payload;
-const v=validateDirImport(payload);
-if(v.errors.length)return ok({error:'The import has problems. Nothing was saved.',errors:v.errors.slice(0,500),errorCount:v.errors.length,warnings:v.warnings},422);
+const errors=dirShape(payload);
+if(errors.length)return ok({error:'The import has problems. Nothing was saved.',errors,errorCount:errors.length,warnings:[]},422);
+const v={counts:body.counts&&typeof body.counts==='object'&&!Array.isArray(body.counts)&&JSON.stringify(body.counts).length<2e4?body.counts:{},warnings:Array.isArray(body.warnings)?body.warnings.slice(0,500):[]};
 const text=JSON.stringify(payload);
 if(text.length>6_000_000)return fail('Import is too large. Split it by state (one wave per file).',413);
 const hash=await sha256Hex(text);
@@ -12348,7 +12161,6 @@ if(!me.isAdmin)return NA();
 await ensureDirTables();
 if(at('/api/admin/dir/batches')&&m==='GET')return ok({batches:(await all('SELECT id,status,counts,username,created_at,committed_at,undone_at FROM dir_import_batches ORDER BY created_at DESC LIMIT 100')).map(b=>({id:b.id,status:b.status,counts:parse(b.counts,{}),username:b.username,createdAt:b.created_at,committedAt:b.committed_at,undoneAt:b.undone_at}))});
 if(at('/api/admin/dir/batches')&&m==='POST')return dirStageBatch(me,body);
-if(at('/api/admin/dir/validate')&&m==='POST'){const v=validateDirImport(body?.payload);return ok({valid:!v.errors.length,errors:v.errors.slice(0,500),errorCount:v.errors.length,warnings:v.warnings,counts:v.counts});}
 if(at('/api/admin/dir/batches/:id')&&m==='GET'){const b=await dirBatchSummary(P().id);return b?ok({batch:b}):fail('Batch not found',404);}
 if(at('/api/admin/dir/batches/:id/step')&&m==='POST')return dirStep(me,P().id,body);
 if(at('/api/admin/dir/batches/:id/approve')&&m==='POST')return dirApprove(me,P().id);
@@ -12521,7 +12333,7 @@ const wait=+res.headers.get('retry-after')||(reset?Math.ceil(reset-Date.now()/10
 throw new GhError('GitHub asked us to slow down.',429,{retryAfter:Math.min(Math.max(wait,1),900)});
 }
 if(res.status===401)throw new GhError(GH_RECONNECT,401,{code:'github_reconnect'});
-throw new GhError(`GitHub: ${msg}`,502,{ghStatus:res.status});
+throw new GhError(res.status===404?'GitHub: Not Found. Check that the repository and branch still exist and the connected account can push to them, or reconnect GitHub.':`GitHub: ${msg}`,502,{ghStatus:res.status});
 }
 async function ghRow(env){return(await env.DB.prepare('SELECT*FROM github_sync WHERE id=1').first())||{id:1};}
 async function ghSave(env,fields){
@@ -13054,7 +12866,7 @@ if((await one('SELECT COUNT(*)n FROM lnd_leads WHERE at>? AND user_id=?',day,bk)
 const projectType=PROPERTY_PROJECTS[b.projectType]?b.projectType:'not_sure',timing=INQUIRY_TIMINGS.includes(b.timing)?b.timing:'flexible',message=clean(b.message,2e3),id=uid('lead');
 await run('INSERT INTO lnd_leads VALUES(?,?,?,?,?,?,?)',id,k,sl,bk,JSON.stringify({site,contact,projectType,timing,message,utm:big(b.utm)?0:b.utm}),null,t);
 let d={};
-if(me.id){d=await(await createScoutRequest(me,{idempotencyKey:id,projectType,timing,site,contact,message:message||`Via /${k}/${sl}`})).json();if(d.request)await run('UPDATE lnd_leads SET scout=? WHERE id=?',d.request.reference,id);}
+if(me.id||(await one("SELECT COUNT(*)n FROM lnd_leads WHERE at>? AND scout IS NOT NULL AND user_id LIKE 'anon:%'",day)).n<100){d=await(await createScoutRequest(me.id?me:{id:bk,username:clean(contact.name,40)},{idempotencyKey:id,projectType,timing,site,contact,message:message||`Via /${k}/${sl}`})).json();if(d.request)await run('UPDATE lnd_leads SET scout=? WHERE id=?',d.request.reference,id);}
 return ok({scout:d.request,note:d.error,signedIn:!!me.id});
 }
 if(at('/api/lnd/pub')&&m==='GET')return ok({items:on?(await all("SELECT slug,data,at FROM lnd WHERE kind='lp' AND status='published' ORDER BY at DESC LIMIT 5000")).map(r=>{const d=parse(r.data),f=d.page?.facts||{};return{slug:r.slug,at:r.at,title:d.title,purpose:d.purpose,geo:d.geo,meta:d.page?.meta,place:f.place,stateName:f.stateName}}):[]});

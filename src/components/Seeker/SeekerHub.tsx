@@ -104,7 +104,7 @@ const Recommended: React.FC = () => {
 };
 
 const SAVED_LABEL: Record<string, string> = { saved: 'Saved', applied_external: 'Applied on their site', interviewing: 'Interviewing', offer: 'Offer', not_selected: 'Not selected', archived: 'Archived' };
-const SavedJobs: React.FC = () => {
+export const SavedJobs: React.FC = () => {
   const { data, view, reload } = useLoad(jobsV2.savedJobs);
   const [err, setErr] = useState('');
   if (view) return view;
@@ -132,7 +132,7 @@ const SavedJobs: React.FC = () => {
   );
 };
 
-const Searches: React.FC = () => {
+export const Searches: React.FC = () => {
   const { data, view, reload } = useLoad(jobsV2.searches);
   const [err, setErr] = useState('');
   if (view) return view;

@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import server, { schema, validateDirImport, dirScore } from '../server.js';
+import server, { schema, dirScore } from '../server.js';
+import { validateDirImport } from '../src/utils/dirImportContract.js';
 
 const json = (v, status = 200) => new Response(JSON.stringify(v), { status });
 const ZIPS = { '33101': ['Miami', 'FL', 25.7743, -80.1937], '33602': ['Tampa', 'FL', 27.9506, -82.4572], '99501': ['Anchorage', 'AK', 61.2181, -149.9003] };
@@ -437,4 +438,51 @@ test('undo leaves a firm it created listed when someone has claimed it since', a
   const d = companyData(db, id);
   assert.ok(!d.hiddenFromDirectory, 'claimed firm stays listed');
   assert.ok(d.name);
+});
+
+test('a file over 150 firms is checked whole, then staged as numbered batches; retries reuse staged parts', async () => {
+  const { request, db } = harness();
+  await setRules(request, ['FL']);
+  const real = globalThis.fetch;
+  let calls = 0, failAt = 0;
+  globalThis.fetch = async (path, init = {}) => {
+    if (typeof path !== 'string' || !path.startsWith('/api/')) return real(path, init);
+    calls++;
+    if (failAt && calls === failAt) return new Response(JSON.stringify({ error: 'Network hiccup' }), { status: 500 });
+    const r = await request(path, init.method || 'GET', init.body ? JSON.parse(init.body) : undefined);
+    return new Response(JSON.stringify(r.body), { status: r.status });
+  };
+  try {
+    const { dirImport } = await import('../src/services/dirImport.ts');
+    const firms = Array.from({ length: 320 }, (_, i) => firm(`big${i}`, { placements: [], website: `https://big${i}.example.com` }));
+    const p = batch('wave-big', firms);
+    const v = await dirImport.validate(p);
+    assert.equal(v.valid, true); assert.deepEqual(v.parts, ['wave-big.p1of3', 'wave-big.p2of3', 'wave-big.p3of3']);
+    // fail on the 2nd part, then retry: part 1 reused, all 3 present, no duplicates
+    failAt = 2;
+    await assert.rejects(dirImport.stage(p, true), /batch 2 of 3/);
+    failAt = 0;
+    const r = await dirImport.stage(p, true);
+    assert.equal(r.parts, 3); assert.equal(r.batch.id, 'wave-big.p1of3');
+    const rows = db.prepare('SELECT batch_id, COUNT(*) n FROM dir_import_rows GROUP BY batch_id ORDER BY batch_id').all();
+    assert.deepEqual(rows.map((x) => x.n), [150, 150, 20]);
+    const stored = JSON.parse(db.prepare("SELECT counts FROM dir_import_batches WHERE id='wave-big.p3of3'").get().counts);
+    assert.equal(stored.companies, 20); assert.equal(stored.listPublic, true);
+    const again = await dirImport.stage(p, true);
+    assert.equal(again.reused, true);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM dir_import_batches').get().n, 3);
+    // a part plans and commits like any batch
+    await loop(request, 'wave-big.p3of3', 'plan');
+    assert.equal((await request('/api/admin/dir/batches/wave-big.p3of3')).body.batch.summary.create, 20);
+    // duplicate companyKey across the file is still caught on the whole file
+    const dup = await dirImport.validate(batch('wave-dup', [...firms.slice(0, 200), firm('big5', { placements: [] })]));
+    assert.equal(dup.valid, false);
+    assert.match(dup.errors[0].message, /more than one company/);
+    // too long key
+    const long = await dirImport.validate(batch('k'.repeat(78), firms));
+    assert.match(long.errors[0].message, /at most 74 characters/);
+    // over file cap
+    const huge = await dirImport.validate(batch('huge', Array.from({ length: 3001 }, (_, i) => ({ companyKey: 'h' + i }))));
+    assert.match(huge.errors[0].message, /more than 3000/);
+  } finally { globalThis.fetch = real; }
 });

@@ -1,12 +1,13 @@
 /** Admin calls for the 50-state directory import (server routes under /api/admin/dir). */
-import { api } from './api.ts';
+import { api, ApiError } from './api.ts';
+import { validateDirImport, DIR_MAX_COMPANIES, DIR_MAX_FILE_COMPANIES } from '../utils/dirImportContract.js';
 
 const B = '/api/admin/dir';
 const enc = encodeURIComponent;
 
 export type Issue = { companyKey?: string; path?: string; message: string };
 export type StateCounts = Record<string, { selected: number; alternates: number; rejected?: number }>;
-export interface Validation { valid: boolean; errors: Issue[]; errorCount: number; warnings: Issue[]; counts?: { companies: number; states: StateCounts } }
+export interface Validation { valid: boolean; errors: Issue[]; errorCount: number; warnings: Issue[]; counts?: { companies: number; states: StateCounts }; parts?: string[] }
 export type BatchStatus = 'staged' | 'planned' | 'approved' | 'committing' | 'committed' | 'undoing' | 'undone';
 export interface BatchListItem { id: string; status: BatchStatus; counts: any; username: string; createdAt: string; committedAt?: string | null; undoneAt?: string | null }
 export interface ChildRow { key: string; outcome: 'insert' | 'update' | 'same' | 'blocked'; from?: any; to?: any }
@@ -55,9 +56,47 @@ export interface Suggestion { id: string; companyId: string; companyName: string
 
 export const MAPPED_STATUSES = ['active', 'restricted', 'expired', 'inactive', 'suspended', 'revoked', 'filed', 'unknown'] as const;
 
+/** Batch keys for a file staged in parts: "wave-1.p1of3", "wave-1.p2of3", … (same file → same keys, so restaging is safe). */
+function partKeys(p: any): string[] {
+  const n = Math.ceil((Array.isArray(p?.companies) ? p.companies.length : 0) / DIR_MAX_COMPANIES);
+  return n > 1 ? Array.from({ length: n }, (_, i) => `${p.batchKey}.p${i + 1}of${n}`) : [];
+}
+
+function check(payload: unknown): Validation {
+  const v = validateDirImport(payload, { maxCompanies: DIR_MAX_FILE_COMPANIES });
+  const errors = [...v.errors];
+  const parts = errors.length ? [] : partKeys(payload);
+  const room = parts.length ? 80 - `.p${parts.length}of${parts.length}`.length : 80;
+  if (parts.length && (payload as any).batchKey.length > room) errors.push({ path: '/batchKey', message: `must be at most ${room} characters so this file can be staged as ${parts.length} batches` });
+  return { valid: !errors.length, errors: errors.slice(0, 500), errorCount: errors.length, warnings: v.warnings, counts: v.counts || undefined, parts: parts.length ? parts : undefined };
+}
+
+type Staged = { batch: Batch; reused?: boolean; parts?: number };
+
 export const dirImport = {
-  validate: (payload: unknown) => api<Validation>(`${B}/validate`, { body: { payload } }),
-  stage: (payload: unknown, listPublic = false) => api<{ batch: Batch; reused?: boolean }>(`${B}/batches`, { body: { payload, listPublic } }),
+  /** Runs the full import contract here in the browser; the server only re-checks the outline (server space). */
+  validate: async (payload: unknown): Promise<Validation> => check(payload),
+  /** Files over DIR_MAX_COMPANIES firms are checked whole, then staged as numbered batches in order. A retry reuses parts already staged. */
+  stage: async (payload: unknown, listPublic = false, onPart?: (done: number, total: number) => void): Promise<Staged> => {
+    const v = check(payload);
+    if (!v.valid) throw new ApiError('The import has problems. Nothing was saved.', 422, { errors: v.errors, errorCount: v.errorCount, warnings: v.warnings });
+    if (!v.parts) return api<Staged>(`${B}/batches`, { body: { payload, listPublic, counts: v.counts, warnings: v.warnings } });
+    const p = payload as any, size = DIR_MAX_COMPANIES;
+    let first: Staged | null = null, reused = 0;
+    for (let i = 0; i < v.parts.length; i++) {
+      const companies = p.companies.slice(i * size, (i + 1) * size), keys = new Set(companies.map((c: any) => c.companyKey));
+      const part = { ...p, batchKey: v.parts[i], companies };
+      const pv = validateDirImport(part);
+      const warnings = v.warnings.filter((w) => (w.companyKey ? keys.has(w.companyKey) : i === 0));
+      let r: Staged;
+      try { r = await api<Staged>(`${B}/batches`, { body: { payload: part, listPublic, counts: pv.counts, warnings } }); }
+      catch (e: any) { e.message = `${e.message} (stopped at batch ${i + 1} of ${v.parts.length}, ${v.parts[i]}; batches before it are staged. Stage again to continue.)`; throw e; }
+      if (r.reused) reused++;
+      first ||= r;
+      onPart?.(i + 1, v.parts.length);
+    }
+    return { ...first!, reused: reused === v.parts.length, parts: v.parts.length };
+  },
   batches: () => api<{ batches: BatchListItem[] }>(`${B}/batches`),
   batch: (id: string) => api<{ batch: Batch }>(`${B}/batches/${enc(id)}`),
   step: (id: string, action: 'plan' | 'commit' | 'undo', restart = false) => api<StepResult>(`${B}/batches/${enc(id)}/step`, { body: restart ? { action, restart } : { action } }),

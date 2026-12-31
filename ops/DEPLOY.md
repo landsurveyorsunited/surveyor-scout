@@ -53,7 +53,8 @@ After the first deploy that includes `middleware.js`:
       websim's own session, which a proxied request does not carry. On Vercel every visitor is anonymous:
       browsing, search, jobs, events and maps work; sign-in, posting, claiming, applying, admin,
       uploads (`websim.upload`) and inbox notifications need the websim-hosted site.
-      A full Vercel launch needs its own auth (e.g. Auth.js/Clerk) and a server that trusts it.
+      Meanwhile the sign-in dialog on these hosts sends people to the websim-hosted app (`websim.com/p/<id>/` plus the
+      page's query), where sign-in works. A full Vercel launch needs its own auth (e.g. Auth.js/Clerk) and a server that trusts it.
 - [ ] **Restrict the Google Maps key** in `env.js` (Google Cloud → Credentials → HTTP referrers):
       add the Vercel domain(s) and the websim domain. It is public by design, so a referrer limit is the protection.
 - [ ] **Stripe webhook**: keep it pointed at the websim origin (`…c.websim.com/api/stripe/webhook`);

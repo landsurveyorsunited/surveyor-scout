@@ -129,7 +129,7 @@ export const FooterNav: React.FC<FooterNavProps> = ({
         <NavButton
           icon={StarIcon}
           label={t('nav.saved')}
-          isActive={viewMode === 'favorites' && mobileView === 'list'}
+          isActive={viewMode === 'favorites'}
           badgeCount={favoriteCount}
           to="/my-favorites"
           onClick={() => onMobileViewChange('list')}
