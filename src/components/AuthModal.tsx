@@ -10,6 +10,8 @@ import { StateMultiSelect } from './Landing/StateSelect.tsx';
 import { FIRM_ROLES } from '../data/onboarding.ts';
 import { LsuSignIn } from './LsuSignIn.tsx';
 import { OFF_WEBSIM, WEBSIM_APP } from '../services/authService.ts';
+import { ShareRoleLink } from './Welcome/ShareRoleLink.tsx';
+import type { WelcomeRole } from '../data/welcomeRoles.ts';
 
 interface AuthModalProps {
   onClose: () => void;
@@ -54,6 +56,8 @@ const DOORS: { value: Door; label: string; hint: string }[] = [
   { value: 'owner', label: 'I run a surveying firm', hint: 'Claim your listing, post jobs' },
   { value: 'recruiter', label: 'Recruiter', hint: 'Hire for surveying roles' },
 ];
+/** Each door's shareable welcome link (/welcome/<role>). Recruiters have none. */
+const DOOR_LINK: Partial<Record<Door, WelcomeRole>> = { client: 'public', surveying: 'surveyor', owner: 'firm' };
 const doorFor = (t: UserType): Door => (t === 'Company Owner / Manager' ? 'owner' : t === 'Recruiter' ? 'recruiter' : t === 'client' ? 'client' : 'surveying');
 
 const LEVELS: { value: string; label: string; licensed?: string }[] = [
@@ -199,9 +203,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, reason, fromLsu }
               <legend className="text-xs font-semibold text-gray-300 mb-2">How will you use Surveyor Scout?</legend>
               <div className="space-y-1.5">
                 {visibleDoors.map((r) => (
+                  <div key={r.value} className="flex items-stretch gap-1">
                   <label
-                    key={r.value}
-                    className={`flex items-start gap-3 p-2.5 rounded-lg border cursor-pointer transition-colors ${
+                    className={`flex-1 flex items-start gap-3 p-2.5 rounded-lg border cursor-pointer transition-colors ${
                       door === r.value ? 'border-brand-accent bg-brand-accent/10' : 'border-gray-700 hover:border-gray-500'
                     }`}
                   >
@@ -218,6 +222,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, reason, fromLsu }
                       <span className="block text-xs text-gray-400">{r.hint}</span>
                     </span>
                   </label>
+                  {DOOR_LINK[r.value] && <ShareRoleLink role={DOOR_LINK[r.value]!} />}
+                  </div>
                 ))}
               </div>
               {!showAllDoors && (
@@ -249,10 +255,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, reason, fromLsu }
                     <StateMultiSelect value={licensedIn} onChange={setLicensedIn} territories label={levelInfo.licensed} addLabel="Add a state" />
                   </div>
                 )}
-                <label className="flex items-center gap-2 text-sm text-gray-200">
-                  <input type="checkbox" className="accent-[#ff9900] w-4 h-4" checked={openToWork} onChange={(e) => setOpenToWork(e.target.checked)} />
-                  I'm looking for work
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-sm text-gray-200">
+                    <input type="checkbox" className="accent-[#ff9900] w-4 h-4" checked={openToWork} onChange={(e) => setOpenToWork(e.target.checked)} />
+                    I'm looking for work
+                  </label>
+                  <ShareRoleLink role="employment" />
+                </div>
               </div>
             )}
 

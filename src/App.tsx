@@ -94,6 +94,7 @@ import { US_STATES } from './utils/usStates.ts';
 import { useInboxCount } from './hooks/useInboxCount.ts';
 import { attachWatchlistUser } from './services/watchlist.ts';
 import { rememberRole, PERSONA_ROLE } from './services/door.ts';
+import { RoleWelcomeSheet } from './components/Welcome/RoleWelcomeSheet.tsx';
 
 /** Why a page asks for sign-in, shown in the sign-in dialog. */
 const SIGN_IN_REASONS: Partial<Record<ViewMode, string>> = {
@@ -1270,6 +1271,7 @@ const App: React.FC = () => {
                 }} />}
                 {isClaimModalOpen && <ClaimCompanyModal {...{ company: companyToClaim, onClose: () => setIsClaimModalOpen(false), onSignIn: () => { setIsClaimModalOpen(false); askSignIn('Sign in to claim this firm, so only you can edit its listing.'); }, onSubmitted: () => { refreshData(); } }} />}
                 {isApplicationModalOpen && <ApplicationModal {...{ job: jobToApply, user, onClose: () => setIsApplicationModalOpen(false), onApplicationSuccess: (j) => { trackApplication(j.id, j.title, j.companyName); showToast(`Application submitted to ${j.companyName}! Track status in My Applications.`, 'success'); } }} />}
+                <RoleWelcomeSheet signedIn={!!user} onSignUp={() => askSignIn()} reducedMotion={reducedMotion} />
                 {isAuthModalOpen && <AuthModal onClose={() => { setIsAuthModalOpen(false); setFromLsu(false); }} fromLsu={fromLsu}
                     reason={authReason || SIGN_IN_REASONS[viewMode]} />}
                 {isStartPostingOpen && user && (

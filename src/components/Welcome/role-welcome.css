@@ -1,0 +1,39 @@
+/* The golden welcome from a role link (RoleWelcomeSheet.tsx). */
+.role-welcome {
+  position: fixed; left: 50%; bottom: 0; z-index: 90;
+  width: min(100%, 30rem); translate: -50% 0;
+  padding: 1.1rem 1.4rem calc(1.4rem + env(safe-area-inset-bottom));
+  border-radius: 1.25rem 1.25rem 0 0;
+  color: #1a1206;
+  background: linear-gradient(160deg, #fbe3a1 0%, #e8be5c 45%, #c8912f 100%);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .6);
+  animation: role-welcome-up .5s cubic-bezier(.2, .9, .25, 1.05) backwards;
+  transition: transform .2s ease;
+}
+/* Phones: sit above the bottom navigation bar. */
+@media (max-width: 767px) {
+  .role-welcome { bottom: calc(4rem + env(safe-area-inset-bottom)); border-radius: 1.25rem; width: calc(100% - 1rem); padding-bottom: 1.25rem; }
+}
+@media (min-width: 768px) { .role-welcome { bottom: 1.5rem; border-radius: 1.25rem; } }
+.role-welcome.is-leaving { animation: role-welcome-down .22s ease-in forwards; }
+.role-welcome.is-still, .role-welcome.is-still.is-leaving { animation: none; }
+@media (prefers-reduced-motion: reduce) { .role-welcome, .role-welcome.is-leaving { animation: none; } }
+@keyframes role-welcome-up { from { transform: translateY(110%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes role-welcome-down { to { transform: translateY(110%); opacity: 0; } }
+
+.role-welcome__grip { width: 2.5rem; height: .3rem; margin: 0 auto .8rem; border-radius: 1rem; background: rgba(26, 18, 6, .25); }
+.role-welcome__close {
+  position: absolute; top: .6rem; right: .7rem; width: 2.5rem; height: 2.5rem;
+  border-radius: 50%; font-size: 1.5rem; line-height: 1; color: #3a2a0c;
+}
+.role-welcome__close:hover { background: rgba(26, 18, 6, .1); }
+.role-welcome__eyebrow { font-size: .75rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #6b4a12; }
+.role-welcome__title { margin: .2rem 2rem .35rem 0; font: 600 1.7rem/1.1 Oswald, Inter, sans-serif; text-transform: uppercase; letter-spacing: .01em; }
+.role-welcome__body { font-size: .95rem; color: #3a2a0c; }
+.role-welcome__actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+.role-welcome__cta, .role-welcome__alt { flex: 1 1 10rem; min-height: 44px; border-radius: .8rem; font-weight: 700; font-size: .95rem; padding: 0 1rem; }
+.role-welcome__cta { background: #111827; color: #fbe3a1; }
+.role-welcome__cta:hover { background: #000; }
+.role-welcome__alt { border: 1.5px solid rgba(26, 18, 6, .45); color: #1a1206; }
+.role-welcome__alt:hover { background: rgba(26, 18, 6, .08); }
+.role-welcome button:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }

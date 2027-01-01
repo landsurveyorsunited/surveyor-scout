@@ -7,11 +7,13 @@
 //   /surveyors                every complete firm profile, by state
 //   /jobs/<slug>              a job post with Google's JobPosting data (jobs imported from other boards are noindex)
 //   /jobs.xml                 outbound job feed (Indeed-style XML) of jobs posted on Surveyor Scout, for aggregators
+//   /welcome/<role>           the app itself, with that role's title, description and preview image (public, surveyor, firm, employment)
 //   /sitemap.xml /robots.txt /llms.txt
 // Data comes from the Surveyor Scout API (published pages only). Uses the same block, stats and JSON-LD code as the app.
 import { view, purposeOf, statsFor, headFor, pageUrl, stateDir, SITE, AUDIENCES, money, surveySystem } from '../src/services/lpBlocks.ts';
 import { US_STATES } from '../src/utils/usStates.ts';
 import { replyLine } from '../src/utils/replyLine.ts';
+import { WELCOME_ROLES, isWelcomeRole } from '../src/data/welcomeRoles.ts';
 
 const STATE = Object.fromEntries(US_STATES.map(s => [s.abbr, s.name]));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -302,6 +304,30 @@ const unavailable = hdr => new Response('Temporarily unavailable. Please try aga
 const stateName = st => (st === 'us' ? 'United States' : STATE[st.toUpperCase()] || '');
 const placeOf = it => it.place || (it.geo?.city ? `${it.geo.city}, ${it.geo.state}` : it.geo?.county ? `${it.geo.county} County, ${it.geo.state}` : stateName(stateDir(it.geo?.state)));
 
+/**
+ * /welcome/<role>: the app's own index.html with that role's share tags, so a shared link gets its own preview.
+ * <base href="/"> keeps the page's relative asset paths working under /welcome/. The app reads the role
+ * from the path on start (src/services/welcomeLink.ts). If the page can't be fetched, fall back to ?welcome=.
+ */
+async function welcomePage(url, role, fetchImpl, hdr) {
+  if (!isWelcomeRole(role)) return new Response(null, { status: 302, headers: { location: '/', 'cache-control': 'public, max-age=60' } });
+  const s = WELCOME_ROLES[role].share, canonical = `${SITE}/welcome/${role}`, image = `${SITE}${s.image}`;
+  let page = null;
+  try { const r = await fetchImpl(`${url.origin}/index.html`); if (r.ok) page = await r.text(); } catch { /* fall back */ }
+  if (!page || !page.includes('<head>')) return new Response(null, { status: 302, headers: { location: `/?welcome=${role}`, 'cache-control': 'no-store', ...hdr } });
+  const set = (re, tag) => { page = re.test(page) ? page.replace(re, tag) : page.replace('</head>', `${tag}\n</head>`); };
+  page = page.replace('<head>', '<head>\n  <base href="/">');
+  set(/<title>[^<]*<\/title>/, `<title>${esc(s.title)}</title>`);
+  set(/<meta name="description"[^>]*>/, `<meta name="description" content="${attr(s.description)}">`);
+  set(/<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${attr(s.title)}">`);
+  set(/<meta property="og:description"[^>]*>/, `<meta property="og:description" content="${attr(s.description)}">`);
+  set(/<meta property="og:image" [^>]*>/, `<meta property="og:image" content="${attr(image)}">`);
+  set(/<meta name="twitter:image"[^>]*>/, `<meta name="twitter:image" content="${attr(image)}">`);
+  set(/<meta property="og:url"[^>]*>/, `<meta property="og:url" content="${attr(canonical)}">`);
+  set(/<link rel="canonical"[^>]*>/, `<link rel="canonical" href="${attr(canonical)}">`);
+  return html(page, 200, hdr);
+}
+
 /** Handles one request. `api` is the Surveyor Scout backend origin. */
 export async function handle(request, { api, fetchImpl = fetch }) {
   const url = new URL(request.url);
@@ -315,6 +341,9 @@ export async function handle(request, { api, fetchImpl = fetch }) {
     const ai = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended', 'Bingbot', 'Googlebot'];
     return text(`${ai.map(a => `User-agent: ${a}\nAllow: /\nDisallow: /api/\n`).join('\n')}\nUser-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE}/sitemap.xml\n`, 'text/plain');
   }
+
+  const wm = path.match(/^\/welcome\/([^/]{1,40})$/);
+  if (wm) return welcomePage(url, wm[1].toLowerCase(), fetchImpl, hdr);
 
   // Firm profiles don't depend on the landing-page feed.
   const fm = path.match(/^\/surveyor\/([^/]{1,200})$/);

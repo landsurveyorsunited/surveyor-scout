@@ -9,8 +9,12 @@ import App from './App.tsx';
 import { ToastProvider } from './components/Toast.tsx';
 import ErrorBoundary from './components/ErrorBoundary.tsx';
 import { installErrorReporting } from './services/errorReport.ts';
+import { takeWelcomeLink } from './services/welcomeLink.ts';
 
 installErrorReporting();
+
+// Role welcome links (/welcome/firm, ?welcome=firm, #firm) become normal app addresses and queue the golden welcome.
+takeWelcomeLink();
 
 // Shared tool and landing page links (?tool=<slug>, ?lp=<slug>) open their hash routes; UTM tags stay in the query.
 (() => {
