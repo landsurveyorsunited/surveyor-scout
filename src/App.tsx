@@ -48,7 +48,7 @@ import { PageSkeleton } from './components/PageSkeleton.tsx';
 import { trackUsage } from './services/usage.ts';
 import { api } from './services/api.ts';
 import { userSync, onUserDataChange } from './services/userSync.ts';
-import { pathsByView, readScoutRoute, scoutShareLink } from './utils/scoutRoutes.ts';
+import { pathsByView, readScoutRoute, scoutShareLink, scoutCanonical, PUBLIC_SCOUT_ORIGIN } from './utils/scoutRoutes.ts';
 const OnboardingWizard = lazy(() => import('./components/Org/OnboardingWizard.tsx').then(m => ({ default: m.OnboardingWizard })));
 const JobEditor = lazy(() => import('./components/Jobs/JobEditor.tsx').then(m => ({ default: m.JobEditor })));
 const PropertySearch = lazy(() => import('./components/Directory/PropertySearch.tsx').then(m => ({ default: m.PropertySearch })));
@@ -673,6 +673,8 @@ const App: React.FC = () => {
         seoCompany = selectedCompany;
     } else if (viewMode === 'jobs') {
         seoTitle = selectedJob ? `${selectedJob.title} — ${selectedJob.companyName}` : 'Land Surveying Jobs';
+    } else if (viewMode === 'directory') {
+        seoTitle = 'Land Surveyor Directory';
     } else if (viewMode === 'events') {
         seoTitle = 'Surveying Events & PDH';
     } else if (viewMode === 'resume') {
@@ -713,8 +715,10 @@ const App: React.FC = () => {
         seoTitle = slug?.toLowerCase() === 'methodology' ? 'State Shortlist Methodology' : stateLabel ? `State Shortlist · ${stateLabel}` : 'Surveyor Scout State Shortlist';
     }
     const seoUrl = viewMode === 'surveyor-profile' && selectedCompany
-        ? scoutShareLink('company', selectedCompany.slug)
-        : viewMode === 'jobs' && selectedJob ? scoutShareLink('job', selectedJob.slug) : undefined;
+        ? scoutCanonical('company', selectedCompany.slug)
+        : viewMode === 'jobs' && selectedJob ? scoutCanonical('job', selectedJob.slug)
+        : !slug && ['jobs','directory','marketplace'].includes(viewMode) ? PUBLIC_SCOUT_ORIGIN + '/' + viewMode
+        : viewMode === 'property-search' ? PUBLIC_SCOUT_ORIGIN + '/' : undefined;
 
 
     // Admin-featured firms first, then top-rated ones.
@@ -753,7 +757,7 @@ const App: React.FC = () => {
                 rating={seoCompany?.rating}
                 reviewCount={seoCompany?.reviewCount}
                 url={seoUrl}
-                job={viewMode === 'jobs' && selectedJob && !selectedJob.employerHidden ? {
+                job={viewMode === 'jobs' && selectedJob && !selectedJob.employerHidden && !selectedJob.imported ? {
                     title: selectedJob.title, description: selectedJob.description, employmentType: selectedJob.employmentType,
                     postedDate: selectedJob.postedDate, location: selectedJob.location, companyName: selectedJob.companyName, salaryRange: selectedJob.salaryRange,
                 } : undefined}

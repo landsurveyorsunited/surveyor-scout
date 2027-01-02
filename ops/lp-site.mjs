@@ -225,15 +225,57 @@ async function ownJobs(get) {
 }
 const cdata = v => `<![CDATA[${String(v ?? '').replace(/]]>/g, ']]]]><![CDATA[>')}]]>`;
 const FEED_TYPE = { 'Full-time': 'fulltime', 'Part-time': 'parttime', Contract: 'contract', Temporary: 'temporary', Internship: 'internship' };
+// Public jobs may be global. Only explicit country evidence or the legacy US-only native
+// job location convention is suitable for geographical metadata. Never infer country from a
+// foreign city, a reporting office, or an ambiguous state code on an imported/global job.
+const countryCode = value => {
+  const v = String(value || '').trim();
+  if (/^(US|USA|United States(?: of America)?)$/i.test(v)) return 'US';
+  if (!/^[a-z]{2}$/i.test(v)) return null;
+  const code = v.toUpperCase();
+  try {
+    const name = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' }).of(code);
+    if (!name || name === code || code === 'ZZ' || code === 'EU' || code === 'UN' || code === 'QO' || code === 'XA' || code === 'XB') return null;
+    return code;
+  } catch { return null; }
+};
+const supportedCurrencies = new Set(Intl.supportedValuesOf?.('currency') || ['USD','CAD','AUD','NZD','GBP','EUR','JPY','CHF','INR']);
+const currencyCode = value => {
+  const v = String(value || '').trim().toUpperCase();
+  return supportedCurrencies.has(v) ? v : null;
+};
+function jobPlace(j) {
+  const raw = String(j.location || '').trim();
+  const city = String(j.workLocation?.city || j.reportingOffice?.city || raw.split(',')[0] || '').trim();
+  const st = String(j.workLocation?.state || j.workLocation?.region || j.reportingOffice?.state || (raw.match(/,\s*([A-Za-z]{2})\b$/) || [])[1] || '').trim();
+  // Explicit location country fields are authoritative. An explicit but unsupported value does not
+  // permit a US fallback. Native historical workLocation/state and city,state formats are US-only.
+  const declared = [j.workLocation?.countryCode,j.workLocation?.country,j.countryCode,j.country,j.locationCountry].filter(Boolean);
+  const codes = declared.map(countryCode);
+  const explicit = declared.length && codes.every(c=>c && c===codes[0]) ? codes[0] : null;
+  const localNative = j.sourcing?.kind === 'native' && Object.hasOwn(STATE, st.toUpperCase()) &&
+    (!!j.workLocation?.state || /^[^,]+,\s*[A-Za-z]{2}$/.test(raw));
+  const country = declared.length ? explicit : localNative ? 'US' : null;
+  return {city,st:country==='US'?st.toUpperCase():st,country};
+}
+function payCurrency(j, country) {
+  const declared = j.compensation?.currency || j.salaryCurrency || j.currency;
+  if (declared) return currencyCode(declared);
+  const text = String(j.salaryRange || '');
+  const code = text.match(/\b([A-Z]{3})\b/g)?.find(v => currencyCode(v));
+  if (code) return code;
+  // Native legacy US job salary fields used USD. Bare $ does not identify a global currency.
+  return country === 'US' && j.sourcing?.kind === 'native' ? 'USD' : null;
+}
+const moneyLabel = (n,currency) => new Intl.NumberFormat('en-US',{style:'currency',currency,currencyDisplay:currency==='USD'?'symbol':'code',maximumFractionDigits:2}).format(n).replace(/\.00$/, '');
 // The XML most job aggregators accept (Indeed's format; also ZipRecruiter, Talent.com, Jooble, Adzuna).
 function jobFeed(jobs) {
   const items = jobs.map(j => {
-    const city = j.workLocation?.city || j.reportingOffice?.city || String(j.location || '').split(',')[0].trim();
-    const st = String(j.workLocation?.state || j.reportingOffice?.state || (String(j.location || '').match(/,\s*([A-Za-z]{2})\b/) || [])[1] || '').toUpperCase();
-    const pay = payOf(j), money = n => `$${Math.round(n).toLocaleString('en-US')}`;
+    const {city,st,country} = jobPlace(j);
+    const pay = payOf(j), currency = payCurrency(j,country), money = n => moneyLabel(n,currency);
     return `<job><title>${cdata(j.title)}</title><date>${cdata(new Date(j.publishedAt || j.postedDate || Date.now()).toUTCString())}</date><referencenumber>${cdata(j.id)}</referencenumber>
-<url>${cdata(`${SITE}/jobs/${encodeURIComponent(j.slug)}?utm_source=feed`)}</url><company>${cdata(j.companyName)}</company><city>${cdata(city)}</city><state>${cdata(st)}</state><country>${cdata('US')}</country>
-<description>${cdata(String(j.description || '').split(/\n{2,}/).map(x => `<p>${esc(x.trim())}</p>`).join(''))}</description>${pay ? `<salary>${cdata(`${money(pay.min)}${pay.max > pay.min ? ` - ${money(pay.max)}` : ''} per ${pay.unit === 'HOUR' ? 'hour' : 'year'}`)}</salary>` : ''}${FEED_TYPE[j.employmentType] ? `<jobtype>${cdata(FEED_TYPE[j.employmentType])}</jobtype>` : ''}${j.workStyle === 'remote' || j.isRemote ? `<remotetype>${cdata('Fully remote')}</remotetype>` : ''}${j.expiresAt ? `<expirationdate>${cdata(j.expiresAt.slice(0, 10))}</expirationdate>` : ''}<category>${cdata('Land Surveying')}</category></job>`;
+<url>${cdata(`${SITE}/jobs/${encodeURIComponent(j.slug)}?utm_source=feed`)}</url><company>${cdata(j.companyName)}</company><city>${cdata(city)}</city><state>${cdata(st)}</state>${country ? `<country>${cdata(country)}</country>` : ''}
+<description>${cdata(String(j.description || '').split(/\n{2,}/).map(x => `<p>${esc(x.trim())}</p>`).join(''))}</description>${pay && currency ? `<salary>${cdata(`${money(pay.min)}${pay.max > pay.min ? ` - ${money(pay.max)}` : ''} per ${pay.unit === 'HOUR' ? 'hour' : 'year'}`)}</salary>` : ''}${FEED_TYPE[j.employmentType] ? `<jobtype>${cdata(FEED_TYPE[j.employmentType])}</jobtype>` : ''}${j.workStyle === 'remote' || j.isRemote ? `<remotetype>${cdata('Fully remote')}</remotetype>` : ''}${j.expiresAt ? `<expirationdate>${cdata(j.expiresAt.slice(0, 10))}</expirationdate>` : ''}<category>${cdata('Land Surveying')}</category></job>`;
   });
   return `<?xml version="1.0" encoding="utf-8"?>\n<source><publisher>Surveyor Scout</publisher><publisherurl>${SITE}</publisherurl><lastBuildDate>${new Date().toUTCString()}</lastBuildDate>\n${items.join('\n')}\n</source>\n`;
 }
@@ -258,11 +300,10 @@ async function jobPage(get, slug, hdr) {
   if (!j) return notFound(hdr);
   if (j.slug && j.slug !== slug) return moved(`/jobs/${encodeURIComponent(j.slug)}`);
   const native = j.sourcing?.kind === 'native', url = `${SITE}/jobs/${encodeURIComponent(j.slug || j.id)}`, inApp = app(`/job/${encodeURIComponent(j.slug || j.id)}?utm_source=www`);
-  const city = j.workLocation?.city || j.reportingOffice?.city || String(j.location || '').split(',')[0].trim();
-  const st = String(j.workLocation?.state || j.reportingOffice?.state || (String(j.location || '').match(/,\s*([A-Za-z]{2})\b/) || [])[1] || '').toUpperCase();
-  const remote = j.workStyle === 'remote' || j.isRemote, place = remote ? 'Remote' : [city, st].filter(Boolean).join(', ');
-  const pay = payOf(j), fmt = n => `$${n >= 1000 ? Math.round(n).toLocaleString('en-US') : n}`;
-  const payText = pay ? `${fmt(pay.min)}${pay.max > pay.min ? `–${fmt(pay.max)}` : ''}${pay.unit === 'HOUR' ? ' an hour' : ' a year'}` : '';
+  const {city,st,country} = jobPlace(j);
+  const remote = j.workStyle === 'remote' || j.isRemote, place = remote ? 'Remote' : [city, st, country && country !== 'US' ? country : ''].filter(Boolean).join(', ');
+  const pay = payOf(j), currency = payCurrency(j,country), fmt = n => moneyLabel(n,currency);
+  const payText = pay && currency ? `${fmt(pay.min)}${pay.max > pay.min ? `–${fmt(pay.max)}` : ''}${pay.unit === 'HOUR' ? ' an hour' : ' a year'}` : '';
   const type = j.employmentType || '';
   const title = `${j.title} · ${j.companyName}${place ? ` · ${place}` : ''}`;
   const description = `${j.companyName} is hiring a ${j.title}${place ? ` in ${place}` : ''}.${payText ? ` Pay ${payText}.` : ''} ${String(j.description || '').replace(/\s+/g, ' ').slice(0, 180)}`.slice(0, 300);
@@ -276,13 +317,13 @@ ${paras.length ? `<section><div class="w"><h2>About the job</h2>${paras.map(x =>
   const posting = { '@type': 'JobPosting', title: j.title, description: paras.map(x => `<p>${esc(x)}</p>`).join('') || esc(j.title), identifier: { '@type': 'PropertyValue', name: 'Surveyor Scout', value: j.id },
     datePosted: String(j.publishedAt || '').slice(0, 10), ...(j.expiresAt ? { validThrough: j.expiresAt } : {}), ...(EMPLOYMENT[type] ? { employmentType: EMPLOYMENT[type] } : {}),
     hiringOrganization: { '@type': 'Organization', name: j.companyName, ...(j.companySlug ? { url: `${SITE}/surveyor/${encodeURIComponent(j.companySlug)}` } : {}), ...(/^https?:\/\//.test(j.firmWebsite || '') ? { sameAs: j.firmWebsite } : {}) },
-    ...(remote ? { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: { '@type': 'Country', name: 'USA' } } : {}),
-    ...(city || st ? { jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', ...(city ? { addressLocality: city } : {}), ...(st ? { addressRegion: st } : {}), addressCountry: 'US' } } } : {}),
-    ...(pay ? { baseSalary: { '@type': 'MonetaryAmount', currency: 'USD', value: { '@type': 'QuantitativeValue', minValue: pay.min, maxValue: pay.max, unitText: pay.unit } } } : {}),
+    ...(remote ? { jobLocationType: 'TELECOMMUTE', ...(countryCode(j.applicantCountryCode) ? {applicantLocationRequirements: {'@type':'Country',name:countryCode(j.applicantCountryCode)}} : {}) } : {}),
+    ...(city || st ? { jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', ...(city ? { addressLocality: city } : {}), ...(st ? { addressRegion: st } : {}), ...(country ? {addressCountry:country} : {}) } } } : {}),
+    ...(pay && currency ? { baseSalary: { '@type': 'MonetaryAmount', currency, value: { '@type': 'QuantitativeValue', minValue: pay.min, maxValue: pay.max, unitText: pay.unit } } } : {}),
     directApply: native, url };
   // Google only wants job markup on the site that hosts the job, so imported posts get none and aren't indexed.
   const ld = { '@context': 'https://schema.org', '@graph': [...(native ? [posting] : []), { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Surveyor Scout', item: `${SITE}/` }, { '@type': 'ListItem', position: 2, name: j.title, item: url }] }] };
-  return html(shell({ title, description, canonical: url, ld, body, noindex: !native, metaTags: st ? { 'geo.region': `US-${st}` } : {} }), 200, hdr);
+  return html(shell({ title, description, canonical: url, ld, body, noindex: !native, metaTags: country && st && /^[A-Z0-9]{1,3}$/i.test(st) ? { 'geo.region': `${country}-${st.toUpperCase()}` } : {} }), 200, hdr);
 }
 
 /* ---- data ---- */
@@ -339,7 +380,7 @@ export async function handle(request, { api, fetchImpl = fetch }) {
   if (path === '/robots.txt') {
     if (!prod) return text('User-agent: *\nDisallow: /\n', 'text/plain', hdr);
     const ai = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended', 'Bingbot', 'Googlebot'];
-    return text(`${ai.map(a => `User-agent: ${a}\nAllow: /\nDisallow: /api/\n`).join('\n')}\nUser-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE}/sitemap.xml\n`, 'text/plain');
+    return text(`${ai.map(a => `User-agent: ${a}\nAllow: /\nDisallow: /api/\n`).join('\n')}\nUser-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /org\nDisallow: /my-requests\nDisallow: /my-jobs\nDisallow: /inbox\nDisallow: /resume\nDisallow: /studio\n\nSitemap: ${SITE}/sitemap.xml\n`, 'text/plain');
   }
 
   const wm = path.match(/^\/welcome\/([^/]{1,40})$/);
@@ -373,7 +414,7 @@ export async function handle(request, { api, fetchImpl = fetch }) {
       ...jl.map(j => ({ loc: `${SITE}/jobs/${encodeURIComponent(j.slug)}`, pri: '0.6', at: j.publishedAt || j.postedDate })),
       ...(fl.firms.length ? [{ loc: `${SITE}/surveyors`, pri: '0.6', at: fl.firms[0]?.at }] : []),
       ...fl.firms.map(f => ({ loc: `${SITE}/surveyor/${encodeURIComponent(f.slug)}`, pri: '0.5', at: f.at })),
-      { loc: `${SITE}/`, pri: '1.0' }, { loc: `${SITE}/survey`, pri: '0.8', at: items[0]?.at },
+      { loc: `${SITE}/`, pri: '1.0' }, { loc: `${SITE}/jobs`, pri: '0.8' }, { loc: `${SITE}/directory`, pri: '0.8' }, { loc: `${SITE}/marketplace`, pri: '0.8' }, { loc: `${SITE}/survey`, pri: '0.8', at: items[0]?.at },
       ...Object.entries(byState).map(([st, list]) => ({ loc: `${SITE}/survey/${st}`, pri: '0.7', at: list[0]?.at })),
       ...items.map(it => ({ loc: pageUrl(it.slug, it.geo), pri: '0.6', at: it.at })),
     ];

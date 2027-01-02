@@ -26,7 +26,7 @@ export const ImportHealth: React.FC = () => {
           <thead className="text-gray-400"><tr><th className="py-1 pr-3">Source</th><th className="pr-3">Health</th><th className="pr-3">Last fetched</th><th className="pr-3">Last item seen</th><th className="pr-3">Open</th><th className="pr-3">Closed</th><th>Last error</th></tr></thead>
           <tbody>{data.sources.map((s: any) => (
             <tr key={s.id} className="border-t border-gray-800 text-gray-300">
-              <td className="py-1.5 pr-3">{s.name}</td><td className="pr-3">{health(s)}</td>
+              <td className="py-1.5 pr-3">{s.name}<p className="text-gray-400">{s.rights || "unverified"}{s.duplicateUrlCount > 1 ? ` · ${s.duplicateUrlCount} matching URLs` : ""}</p><p className="text-gray-400">{s.recommendation}</p></td><td className="pr-3">{health(s)}</td>
               <td className="pr-3">{fmtDate(s.lastFetchedAt) || '—'}</td><td className="pr-3">{fmtDate(s.lastSeenAt) || '—'}</td>
               <td className="pr-3 tabular-nums">{s.openJobs}</td><td className="pr-3 tabular-nums">{s.closedJobs}</td>
               <td className="text-red-300">{lastError(s)}</td>
@@ -36,6 +36,7 @@ export const ImportHealth: React.FC = () => {
           <li key={s.id} className="p-3 rounded-lg border border-gray-800 bg-gray-900/60 space-y-2">
             <div className="flex flex-wrap items-start gap-2"><p className="flex-1 min-w-0 text-sm font-bold text-white break-words">{s.name}</p>{health(s)}</div>
             <CardFields>
+              <CardField label="Source rights">{s.rights || "unverified"}{s.duplicateUrlCount > 1 ? ` · ${s.duplicateUrlCount} matching URLs` : ""}</CardField><CardField label="Review">{s.recommendation || "Review source"}</CardField>
               <CardField label="Last fetched">{fmtDate(s.lastFetchedAt) || '—'}</CardField>
               <CardField label="Last item seen">{fmtDate(s.lastSeenAt) || '—'}</CardField>
               <CardField label="Open · Closed"><span className="tabular-nums">{s.openJobs} · {s.closedJobs}</span></CardField>

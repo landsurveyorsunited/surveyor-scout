@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { api } from '../services/api.ts';
 import { trackUsage } from '../services/usage.ts';
-import { scoutShareLink } from '../utils/scoutRoutes.ts';
+import { scoutShareLink, scoutCanonical } from '../utils/scoutRoutes.ts';
 import { MarketCard, MarketGridSkeleton, WatchButton, money, type MarketItem } from './MarketCard.tsx';
 import { SocialShare, type ShareNetwork } from './SocialShare.tsx';
 import { Seo } from './Seo.tsx';
@@ -90,7 +90,7 @@ export const MarketItemPage: React.FC<{ slug: string }> = ({ slug }) => {
 
         {item && (
           <>
-            <Seo title={item.title} url={scoutShareLink('item', item.slug)} image={item.image || undefined}
+            <Seo title={item.title} url={scoutCanonical('item', item.slug)} image={item.image || undefined}
               description={[item.price && money(item.price), item.condition, item.shipping === 'Free' ? 'Free shipping' : '', item.excerpt || `${item.category} on the Surveyor Scout marketplace.`].filter(Boolean).join(' · ')}
               product={item.price ? { name: item.title, image: item.image, price: item.price, condition: item.condition, seller: hostOf(item.link).includes('ebay') ? 'eBay' : undefined, available: item.listed } : undefined} />
 

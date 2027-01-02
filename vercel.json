@@ -8,6 +8,30 @@
     {
       "source": "/api/:path*",
       "destination": "https://h7eggk0pal4mop14xi4q.c.websim.com/api/:path*"
+    },
+    {
+      "source": "/jobs",
+      "destination": "/jobs.html"
+    },
+    {
+      "source": "/directory",
+      "destination": "/directory.html"
+    },
+    {
+      "source": "/marketplace",
+      "destination": "/marketplace.html"
+    },
+    {
+      "source": "/item/:slug",
+      "destination": "/item.html"
+    },
+    {
+      "source": "/:app(find|events|mentorship|privacy|terms|sitemap|shortlist|employer|list|list-your-company|org|post-job|my-jobs|my-requests|admin|admin-dashboard|favorites|my-favorites|resume|resume-tailor|pdh|talent|candidates|inbox|studio|talent-invites|messages|pinproof|boundary-ai|boundary-analysis|smarketplace)",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/:section(event|admin|shortlist|join|studio|recruiters|vendors|tool|lp|for)/:slug",
+      "destination": "/app.html"
     }
   ],
   "headers": [
@@ -36,6 +60,13 @@
           "value": "application/manifest+json"
         }
       ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/job/:slug",
+      "destination": "/jobs/:slug",
+      "permanent": true
     }
   ]
 }

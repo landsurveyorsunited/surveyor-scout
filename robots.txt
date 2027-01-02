@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /org
+Disallow: /my-requests
+Disallow: /my-jobs
+Disallow: /inbox
+Disallow: /resume
+Disallow: /studio
+Sitemap: https://www.surveyorscout.com/sitemap.xml

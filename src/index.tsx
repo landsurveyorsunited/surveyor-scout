@@ -16,6 +16,19 @@ installErrorReporting();
 // Role welcome links (/welcome/firm, ?welcome=firm, #firm) become normal app addresses and queue the golden welcome.
 takeWelcomeLink();
 
+// Vercel serves the same HashRouter app on selected physical paths. Preserve the existing
+// hash-navigation/auth code by translating only known physical app routes when no hash exists.
+(() => {
+  if (window.location.hash && window.location.hash !== '#/') return;
+  const path = window.location.pathname.replace(/\/$/, '');
+  const known = /^\/(?:jobs|directory|marketplace|find|events|mentorship|privacy|terms|sitemap|shortlist|employer|list|list-your-company|org|post-job|my-jobs|my-requests|admin|admin-dashboard|favorites|my-favorites|resume|resume-tailor|pdh|talent|candidates|inbox|studio|talent-invites|messages|pinproof|boundary-ai|boundary-analysis|smarketplace)$/;
+  const detail = /^\/(?:job|surveyor|item|event|admin|shortlist|join|studio|recruiters|vendors|tool|lp|for)\/[^/]+$/;
+  if (known.test(path) || detail.test(path)) {
+    // Full route query (including signed callbacks' known parameters) remains intact inside the router.
+    window.history.replaceState(null, '', `${path}#${path}${window.location.search}`);
+  }
+})();
+
 // Shared tool and landing page links (?tool=<slug>, ?lp=<slug>) open their hash routes; UTM tags stay in the query.
 (() => {
   const sp = new URLSearchParams(window.location.search);

@@ -414,7 +414,7 @@ export const ImportsPanel: React.FC<{ confirmAction: (config: any) => void; onDa
                   ['includeGis', 'Include GIS, LiDAR and photogrammetry'],
                   ['includeCivil', 'Include civil engineering / quantity surveying'],
                   ['includeGovernment', 'Include government employers'],
-                  ['autoRefresh', 'Refresh feeds automatically (every ~6 hours, after your first import)'],
+                  ['autoRefresh', 'Stage refreshed feeds automatically (review and approve before publishing)'],
                 ] as const).map(([k, label]) => (
                   <label key={k} className={`flex items-center gap-2 ${tap}`}>
                     <input type="checkbox" checked={!!settings[k]} onChange={(e) => saveSetting({ [k]: e.target.checked })} className="accent-amber-500" />

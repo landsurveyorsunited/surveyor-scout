@@ -138,6 +138,8 @@ test('the master switch empties the public site', async()=>{
 
 test('middleware.js only claims the new paths and points at the backend', ()=>{
   const src=readFileSync(new URL('../middleware.js',import.meta.url),'utf8');
-  assert.match(src,/matcher: \['\/survey', '\/survey\/:path\*', '\/surveyor\/:path\*', '\/surveyors', '\/jobs\/:path\*', '\/welcome\/:path\*', '\/jobs.xml', '\/sitemap.xml', '\/robots.txt', '\/llms.txt'\]/);
+  assert.match(src,/runtime: 'nodejs'/);
+  for(const path of ['/survey','/survey/:path*','/surveyor/:slug','/surveyors','/jobs/:slug','/welcome/:path*','/jobs.xml','/sitemap.xml','/robots.txt','/llms.txt','/api/:path*']) assert.ok(src.includes(`'${path}'`), path);
+  assert.doesNotMatch(src, /'\/jobs\/:path\*'/);
   assert.match(src,/h7eggk0pal4mop14xi4q\.c\.websim\.com/);
 });

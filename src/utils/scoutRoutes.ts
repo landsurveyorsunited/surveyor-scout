@@ -159,3 +159,10 @@ export function profileShareLink(username: string): string {
     url.searchParams.set('profile', username);
     return url.href;
 }
+
+/** Stable public SEO address. Never derive a canonical from a preview, transient Websim host or query string. */
+export const PUBLIC_SCOUT_ORIGIN = 'https://www.surveyorscout.com';
+export function scoutCanonical(kind: 'company' | 'job' | 'event' | 'item', slug: string): string {
+    const section = {company:'surveyor',job:'jobs',event:'event',item:'item'}[kind];
+    return `${PUBLIC_SCOUT_ORIGIN}/${section}/${encodeURIComponent(slug)}`;
+}

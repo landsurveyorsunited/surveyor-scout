@@ -486,3 +486,50 @@ test('a file over 150 firms is checked whole, then staged as numbered batches; r
     assert.match(huge.errors[0].message, /more than 3000/);
   } finally { globalThis.fetch = real; }
 });
+
+test('legacy staged QA holds off-topic, ambiguous, credential and cross-batch duplicate candidates without changing firms during plan', async () => {
+  const { request, db } = harness();
+  const legacy = (key, extra = {}) => firm(key, { credentials: [], reviews: [], placements: [], phone: null, ...extra });
+  const wave1 = 'lsu-directory-20261230.p1of3', wave2 = 'lsu-directory-20261230.p2of3';
+  const first = batch(wave1, [
+    legacy('valid', { name: 'Clear Land Surveying' }),
+    legacy('spam', { name: 'Casino Marketing' }),
+    legacy('ambiguous', { website: null, offices: [], name: 'Unknown', patch(c) { c.fieldEvidence = []; return c; } }),
+    firm('credential', { name: 'Claimed Surveying Credential' }),
+    legacy('dup1', { name: 'Sunshine Boundary Surveying', website: 'https://same.example.net' }),
+  ]);
+  const second = batch(wave2, [legacy('dup2', { name: 'Sunshine Boundary Surveying LLC', website: 'https://same.example.net' })]);
+  assert.equal((await request('/api/admin/dir/batches', 'POST', { payload: first, listPublic: true })).status, 200);
+  assert.equal((await request('/api/admin/dir/batches', 'POST', { payload: second, listPublic: true })).status, 200);
+  assert.equal((await request('/api/admin/dir/batches/'+wave1, 'GET', undefined, 'reader')).status, 403);
+  const before = db.prepare('SELECT COUNT(*) AS n FROM companies').get().n;
+  await loop(request, wave1, 'plan');
+  await loop(request, wave2, 'plan');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM companies').get().n, before);
+  const one = (await request('/api/admin/dir/batches/'+wave1)).body.batch;
+  const two = (await request('/api/admin/dir/batches/'+wave2)).body.batch;
+  const rows = Object.fromEntries(one.rows.map(r => [r.companyKey, r.plan]));
+  assert.equal(rows.valid.legacyQa.status, 'candidate');
+  assert.equal(rows.valid.action, 'create');
+  assert.ok(rows.spam.legacyQa.reasons.some(x => x.code === 'off_topic_title'));
+  assert.ok(rows.ambiguous.legacyQa.reasons.some(x => x.code === 'name_source_missing'));
+  assert.ok(rows.credential.legacyQa.reasons.some(x => x.code === 'credential_claim'));
+  assert.equal(rows.dup1.legacyQa.status, 'hold');
+  assert.equal(two.rows[0].plan.legacyQa.status, 'hold');
+  assert.equal(rows.dup1.legacyQa.peers[0].companyKey, 'dup2');
+  // A pre-deployment stale plan may not be approved.
+  db.prepare("UPDATE dir_import_rows SET plan=json_remove(plan,'$.legacyQa') WHERE batch_id=? AND company_key='valid'").run(wave1);
+  assert.equal((await request('/api/admin/dir/batches/'+wave1+'/approve','POST',{})).status,409);
+  await loop(request, wave1, 'plan', { restart:true });
+  assert.equal((await request('/api/admin/dir/batches/'+wave1+'/approve','POST',{})).status,200);
+  await loop(request, wave1, 'commit');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM companies').get().n, before+1);
+  assert.equal(companyData(db,companyIdFor(db,'valid')).hiddenFromDirectory,true);
+  assert.equal(db.prepare("SELECT owner_id FROM companies WHERE id=?").get(companyIdFor(db,'valid')).owner_id,null);
+  for (const key of ['spam','ambiguous','credential','dup1']) assert.equal(companyIdFor(db,key),undefined);
+  // The peer skipped in the first batch must not disappear from subsequent QA.
+  assert.equal((await request('/api/admin/dir/batches/'+wave2+'/approve','POST',{})).status,200);
+  await loop(request, wave2, 'commit');
+  assert.equal(companyIdFor(db,'dup2'),undefined);
+  assert.equal(db.prepare("SELECT status FROM dir_import_rows WHERE batch_id=? AND company_key='dup2'").get(wave2).status,'skipped');
+});

@@ -19,6 +19,9 @@ export interface Plan {
   reviews?: { state: string; decision: string; ruleVersion?: string; recheckBy?: string }[];
   placements?: { state: string; edition: string; status: string; rank?: number | null; score?: number | null }[];
   errors?: string[]; warnings?: string[];
+  legacyQa?: { version: number; status: 'hold' | 'candidate'; reasons: { code: string; message: string }[];
+    peers: { companyKey: string; batchId: string; reasons: string[] }[]; peerCount: number;
+    publicSourceCount: number; websiteEvidence: boolean; manualVerificationRequired: boolean };
 }
 export type AiVerdict = 'verified' | 'check' | 'mismatch' | 'closed' | 'unreachable';
 export interface AiCheck {

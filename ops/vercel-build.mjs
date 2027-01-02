@@ -13,7 +13,7 @@ const OUT = resolve(ROOT, process.env.OUT_DIR || 'dist');
 // Never shipped: backend, tooling, tests, websim metadata, source TS.
 const SKIP = new Set(['dist', 'node_modules', '.git', '.vercel', '.memory', 'ops', 'tests',
   'server.js', '.websim.json', '.websim-manifest.json', 'vercel.json', '.vercelignore', '.gitignore',
-  'README.md', 'DEPLOY.md', 'middleware.js']);
+  'README.md', 'DEPLOY.md', 'middleware.js', 'docs']);
 
 function copyStatic(dir) {
   for (const name of readdirSync(dir)) {
@@ -21,6 +21,9 @@ function copyStatic(dir) {
     const rel = relative(ROOT, abs);
     if (SKIP.has(rel) || abs === OUT) continue;
     if (statSync(abs).isDirectory()) { copyStatic(abs); continue; }
+    // Import workbooks, feed fixtures and migration manifests are not web assets. Keep explicit OPML
+    // and other existing public downloads intact. The matching public GitHub blobs are unaffected.
+    if (rel.startsWith(`uploads${sep}`) && /\.(xlsx?|csv|tsv|jsonl|ndjson)$/i.test(name)) continue;
     if (/\.(tsx?|jsx)$/.test(name)) continue;
     if (rel.startsWith(`src${sep}`) && /\.(m?js)$/.test(name)) continue; // bundled
     const dest = join(OUT, rel);
@@ -75,8 +78,35 @@ if (compiled) {
   // The CDN script appends its styles at the end of <head>, after styles.css; keep that order.
   html = html.replace(cdn + '\n', '').replace('</head>', '  <link rel="stylesheet" href="./tailwind.css">\n</head>');
 }
-const host = process.env.SITE_URL || 'https://www.surveyorscout.com';
+const host = 'https://www.surveyorscout.com';
+const preview = process.env.VERCEL_ENV === 'preview';
 if (host) html = html.replaceAll('content="./icons/og-image.png"', `content="${host.replace(/\/$/, '')}/icons/og-image.png"`);
-writeFileSync(join(OUT, 'index.html'), html);
+// A rewritten deep route must use the same asset URLs as the root app. Websim's source index stays unchanged.
+html = html.replace(/(src|href)="\.\//g, '$1="/');
+if (preview) html = html.replace('</head>', '  <meta name="robots" content="noindex,nofollow">\n</head>');
+const sections = {
+  jobs: {title:'Land Surveying Jobs', description:'Find available professional land surveying and geospatial careers; browse vacancies by role and location.', links:[['Browse surveying jobs','/#/jobs'],['Surveying company directory','/directory'],['Post a surveying job','/#/post-job']]},
+  directory: {title:'Land Surveyor Directory', description:'Find surveying firms and professional land surveyors by location and services.', links:[['Explore the directory','/#/directory'],['Verified profiles by state','/surveyors'],['Land surveying by state','/survey']]},
+  marketplace: {title:'Surveying Equipment Marketplace', description:'Browse surveying equipment, software and tools from the Surveyor Scout marketplace.', links:[['Explore marketplace categories','/#/marketplace'],['Marketplace RSS feed','/api/feeds/marketplace.xml']]},
+  item: {title:'Surveying Equipment Listing', description:'Open a specific marketplace item and verify current availability and source information.', links:[['Open marketplace','/marketplace']], noindex:true}
+};
+const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function page(src, path, meta) {
+  const canonical = meta.noindex ? null : host + path;
+  const title = path === '/' ? meta.title : meta.title + ' | Surveyor Scout';
+  let out = src.replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
+    .replace(/(<meta name="description" content=")[^"]*(")/, `$1${esc(meta.description)}$2`)
+    .replace(/(<meta property="og:title" content=")[^"]*(")/, `$1${esc(title)}$2`)
+    .replace(/(<meta property="og:description" content=")[^"]*(")/, `$1${esc(meta.description)}$2`);
+  const tags = canonical ? `<link data-rh="true" rel="canonical" href="${canonical}"><meta data-rh="true" property="og:url" content="${canonical}">` : '<meta name="robots" content="noindex">';
+  out = out.replace('</head>', `${tags}\n</head>`);
+  if (path !== '/') out = out.replace('<div id="root" class="h-full"></div>', `<div id="root" class="h-full"><main style="padding:2rem;max-width:60rem;margin:auto;color:white"><h1>${esc(meta.title)}</h1><p>${esc(meta.description)}</p><ul>${meta.links.map(([name, href]) => `<li><a href="${esc(href)}">${esc(name)}</a></li>`).join('')}</ul></main></div>`);
+  return out;
+}
+writeFileSync(join(OUT, 'app.html'), page(html,'/app',{title:'Surveyor Scout',description:'Open the Surveyor Scout application.',links:[],noindex:true}));
+for (const [name,meta] of Object.entries(sections)) writeFileSync(join(OUT,name+'.html'), page(html,'/'+name,meta));
+writeFileSync(join(OUT, 'index.html'), page(html,'/',{title:'Surveyor Scout',description:'Find land surveyors, professional surveying services, careers and equipment.'}));
+// Static fallback XML is truthful and never advertises unknown entities. Dynamic middleware adds eligible records.
+if (preview) writeFileSync(join(OUT,'robots.txt'),'User-agent: *\nDisallow: /\n');
 
 console.log(`Built static site in ${relative(process.cwd(), OUT) || OUT}`);

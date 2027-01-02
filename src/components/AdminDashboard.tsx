@@ -18,6 +18,7 @@ const UsersPanel = lazy(() => import('./Admin/UsersPanel.tsx').then(m => ({ defa
 const PilotDashboard = lazy(() => import('./Admin/PilotDashboard.tsx').then(m => ({ default: m.PilotDashboard })));
 const RoleReviewPanel = lazy(() => import('./Admin/RoleReviewPanel.tsx').then(m => ({ default: m.RoleReviewPanel })));
 const OrgModerationPanel = lazy(() => import('./Admin/OrgModerationPanel.tsx').then(m => ({ default: m.OrgModerationPanel })));
+const LegacyMigrationPanel = lazy(() => import('./Admin/LegacyMigrationPanel.tsx').then(m => ({ default: m.LegacyMigrationPanel })));
 const DirectoryImportPanel = lazy(() => import('./Admin/DirectoryImportPanel.tsx').then(m => ({ default: m.DirectoryImportPanel })));
 const PartnerAppsPanel = lazy(() => import('./Admin/PartnerAppsPanel.tsx').then(m => ({ default: m.PartnerAppsPanel })));
 const ActivityPanel = lazy(() => import('./Admin/ActivityPanel.tsx').then(m => ({ default: m.ActivityPanel })));
@@ -62,6 +63,7 @@ const TABS = [
     { id: 'matching', label: 'Job matching', icon: Shuffle },
     { id: 'members', label: 'Member seed', icon: UserPlus },
     { id: 'directory', label: 'Directory import', icon: MapPinned },
+    { id: 'legacy-migration', label: 'Legacy migration', icon: Link2 },
     { id: 'usage', label: 'Usage', icon: TrendingUp },
     { id: 'activity', label: 'Activity log', icon: History },
     { id: 'errors', label: 'Errors', icon: Bug },
@@ -208,6 +210,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ tab, onDataChange }) =>
             case 'affiliates': return <AffiliatePanel confirmAction={setConfirmConfig} />;
             case 'matching': return <MatchingPanel confirmAction={setConfirmConfig} />;
             case 'members': return <MemberSeedPanel confirmAction={setConfirmConfig} onDataChange={changed} />;
+            case 'legacy-migration': return <LegacyMigrationPanel />;
             case 'directory': return <DirectoryImportPanel confirmAction={setConfirmConfig} onDataChange={changed} />;
             case 'usage': return <UsagePanel />;
             case 'errors': return <ErrorsPanel />;

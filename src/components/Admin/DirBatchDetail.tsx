@@ -6,7 +6,7 @@ import { DirBatchRow } from './DirBatchRow.tsx';
 import { BatchStatusChip, LoadError, PillTabs, btnPrimary, btnSecondary, btnDanger, errText } from './dirUi.tsx';
 import { dirImport, type Batch } from '../../services/dirImport.ts';
 
-type Filter = 'all' | 'create' | 'update' | 'review' | 'rejected' | 'problems' | 'flagged';
+type Filter = 'all' | 'create' | 'update' | 'review' | 'rejected' | 'problems' | 'flagged' | 'legacy-held';
 const FLAGGED = new Set(['check', 'mismatch', 'closed', 'unreachable']);
 const PAGE = 100;
 const STEP_LABEL = { plan: 'Planning', commit: 'Committing', undo: 'Undoing' } as const;
@@ -118,7 +118,20 @@ export const DirBatchDetail: React.FC<{ id: string; confirmAction: (c: any) => v
   const s = batch.summary;
   const planned = batch.rows.filter((r) => r.plan).length;
   const canMatch = batch.status === 'staged' || batch.status === 'planned';
-  const rows = batch.rows.filter((r) => filter === 'all' ? true : filter === 'problems' ? (r.plan?.errors?.length || r.report.length) : filter === 'flagged' ? (r.ai && FLAGGED.has(r.ai.verdict)) : r.plan?.action === filter);
+  const legacy = /^lsu-directory-[0-9]{8}(?:\.p[0-9]+of[0-9]+)?$/.test(batch.id);
+  const legacyHeld = batch.rows.filter((r) => r.plan?.legacyQa?.status === 'hold').length;
+  const legacyNotChecked = batch.rows.filter((r) => !r.plan?.legacyQa).length;
+  // Export only keys, QA explanations, and source evidence counts: not the workbook, contacts or source contents.
+  const downloadQa = () => {
+    const report = { batchId: batch.id, status: batch.status, reviewOnly: true,
+      generatedAt: new Date().toISOString(), counts: { total: batch.rows.length, held: legacyHeld, notChecked: legacyNotChecked },
+      rows: batch.rows.map((r) => ({ companyKey: r.companyKey, rowStatus: r.status, action: r.plan?.action || 'not-planned',
+        quality: r.plan?.legacyQa || null, matchedCompanyId: r.plan?.companyId || null })) };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a'); link.href = url; link.download = batch.id + '.qa-review.json'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const rows = batch.rows.filter((r) => filter === 'legacy-held' ? r.plan?.legacyQa?.status === 'hold' : filter === 'all' ? true : filter === 'problems' ? (r.plan?.errors?.length || r.report.length) : filter === 'flagged' ? (r.ai && FLAGGED.has(r.ai.verdict)) : r.plan?.action === filter);
   const aiDone = batch.rows.filter((r) => r.ai).length;
   const flagged = batch.rows.filter((r) => r.ai && FLAGGED.has(r.ai.verdict)).length;
   const problems = batch.rows.filter((r) => r.plan?.errors?.length || r.report.length).length;
@@ -133,7 +146,7 @@ export const DirBatchDetail: React.FC<{ id: string; confirmAction: (c: any) => v
       <p className="text-xs text-gray-400">
         Staged {fmtDate(batch.createdAt)}{batch.username ? ` by ${batch.username}` : ''}
         {batch.committedAt && ` · committed ${fmtDate(batch.committedAt)}`}{batch.undoneAt && ` · undone ${fmtDate(batch.undoneAt)}`}
-        {' · '}{batch.counts?.listPublic ? 'Firms listed publicly as unclaimed' : 'Firms hidden unless shortlisted'}
+        {' · '}{legacy ? 'Legacy QA: new firms remain hidden even when committed' : batch.counts?.listPublic ? 'Firms listed publicly as unclaimed' : 'Firms hidden unless shortlisted'}
       </p>
 
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
@@ -146,14 +159,20 @@ export const DirBatchDetail: React.FC<{ id: string; confirmAction: (c: any) => v
       </div>
       {batch.status === 'staged' && planned < batch.rows.length && <p className="text-xs text-gray-400">{planned.toLocaleString()} of {batch.rows.length.toLocaleString()} firms planned.</p>}
 
+      {legacy && <div className="rounded-lg border border-amber-500/30 bg-gray-900/60 p-3 space-y-2 text-sm text-gray-200">
+        <p className="font-bold text-white">Legacy directory migration QA — review only</p>
+        <p>Use the existing staged batch, not a new upload. {legacyHeld} held · {legacyNotChecked} not yet checked · {batch.rows.length - legacyHeld - legacyNotChecked} candidate records.</p>
+        <p className="text-xs text-gray-400">Candidate does not mean verified. Inspect source evidence, reconcile possible duplicate identity keys, and check licensing separately. Held records stay in this batch and are skipped if you explicitly commit. New legacy firms remain hidden; no ownership, credentials, redirects, or publication are inferred from the import.</p>
+        <button onClick={downloadQa} className={btnSecondary}>Download QA review manifest (JSON)</button>
+      </div>}
       {progress && <p className="text-sm text-brand-accent" role="status">{progress}</p>}
       {msg && <div aria-live="polite"><Notice tone={msg.tone}>{msg.text}</Notice></div>}
 
       <div className={`flex flex-wrap items-center gap-2 ${cardActions}`}>
         {batch.status === 'staged' && <button disabled={busy} onClick={() => loop('plan')} className={btnPrimary}>{planned ? 'Continue planning' : 'Plan'}</button>}
         {batch.status === 'planned' && <button disabled={busy} onClick={() => loop('plan', true)} className={btnSecondary}>Plan again</button>}
-        {batch.status === 'planned' && <button disabled={busy || s.review > 0} onClick={approve} className={btnPrimary}>Approve</button>}
-        {(batch.status === 'approved' || batch.status === 'committing') && <button disabled={busy} onClick={() => loop('commit')} className={btnPrimary}>{batch.status === 'committing' ? 'Continue commit' : 'Commit'}</button>}
+        {batch.status === 'planned' && <button disabled={busy || s.review > 0 || (legacy && legacyNotChecked > 0)} onClick={approve} className={btnPrimary}>Approve</button>}
+        {(batch.status === 'approved' || batch.status === 'committing') && <button disabled={busy} onClick={() => legacy ? confirmAction({title:'Commit reviewed legacy candidates?',message:'New candidates will remain hidden. QA-held rows will be skipped. This changes the directory data and is not a redirect or publication.',confirmLabel:'Commit reviewed candidates',onConfirm:()=>{void loop('commit');}}) : loop('commit')} className={btnPrimary}>{batch.status === 'committing' ? 'Continue commit' : 'Commit'}</button>}
         <button disabled={busy} onClick={() => verifyAll(aiDone === batch.rows.length)} className={btnSecondary}>{aiDone === 0 ? 'AI check listings' : aiDone < batch.rows.length ? `Continue AI check (${aiDone}/${batch.rows.length})` : 'AI check again'}</button>
         {(batch.status === 'committed' || batch.status === 'undoing') && <button disabled={busy} onClick={batch.status === 'undoing' ? () => loop('undo') : undo} className={btnDanger}>{batch.status === 'undoing' ? 'Continue undo' : 'Undo'}</button>}
       </div>
@@ -185,7 +204,7 @@ export const DirBatchDetail: React.FC<{ id: string; confirmAction: (c: any) => v
 
       <div className="space-y-2">
         <PillTabs label="Show firms" value={filter} onChange={(f) => { setFilter(f); setLimit(PAGE); }} options={[
-          ['all', `All ${batch.rows.length}`], ['create', `New ${s.create}`], ['update', `Updates ${s.update}`], ['review', `Review ${s.review}`], ['rejected', `Rejected ${s.rejected}`], ['problems', `Problems ${problems}`], ...(aiDone ? [['flagged', `AI flagged ${flagged}`] as const] : []),
+          ['all', `All ${batch.rows.length}`], ['create', `New ${s.create}`], ['update', `Updates ${s.update}`], ['review', `Review ${s.review}`], ['rejected', `Rejected ${s.rejected}`], ['problems', `Problems ${problems}`], ...(legacy ? [['legacy-held', `Legacy held ${legacyHeld}`] as const] : []), ...(aiDone ? [['flagged', `AI flagged ${flagged}`] as const] : []),
         ] as const} />
         {!rows.length ? <p className="text-sm text-gray-400">Nothing here.</p> : (
           <ul className="space-y-2">

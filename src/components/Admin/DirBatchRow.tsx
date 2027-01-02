@@ -73,6 +73,16 @@ export const DirBatchRow: React.FC<{ row: BatchRow; canMatch: boolean; busy: boo
           {row.ai ? <AiBlock ai={row.ai} busy={busy} onVerify={onVerify} /> : <button disabled={busy} onClick={onVerify} className={`${btnSmall} bg-gray-700 text-white`}>AI check this listing</button>}
           {errs.length > 0 && <ul className="space-y-0.5 text-red-300">{errs.map((e, i) => <li key={i}>• {e}</li>)}</ul>}
           {warns.length > 0 && <ul className="space-y-0.5 text-amber-200">{warns.map((w, i) => <li key={i}>• {w}</li>)}</ul>}
+          {p?.legacyQa && <div className="rounded-lg border border-amber-500/30 bg-gray-950/40 p-2 space-y-1">
+            <p className="font-semibold">{p.legacyQa.status === 'hold' ? 'Legacy QA hold — excluded from import' : 'Legacy candidate — not verified'}</p>
+            <p>Public source references: {p.legacyQa.publicSourceCount} · website evidence: {p.legacyQa.websiteEvidence ? 'attached' : 'not attached'}</p>
+            {p.legacyQa.peerCount > 0 && <>
+              <p>Possible duplicate keys ({p.legacyQa.peerCount}):</p>
+              <ul className="break-all text-amber-200">{p.legacyQa.peers.map((peer) => <li key={peer.batchId + peer.companyKey}>{peer.batchId} / {peer.companyKey}: {peer.reasons.join(', ')}</li>)}</ul>
+            </>}
+            <p className="text-gray-400">Evidence references are not verification of company, license or ownership.</p>
+          </div>}
+
 
           {needsReview && (
             <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2">

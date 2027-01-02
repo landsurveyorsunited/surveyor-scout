@@ -65,7 +65,7 @@ for the Pro head start, weekly owner summaries, plan renewal checks); the schedu
   `server_text`). After editing that file, open Admin → Marvin → **Update AI instructions from project file**.
   A fresh database (a remix) has none until someone does this; Marvin then answers without them.
 - Pages for search engines are rendered on Vercel (`ops/lp-site.mjs`) from small JSON endpoints.
-- No comments in `server.js`: explanations live in `ops/SERVER-NOTES.md`, keyed by the code line they describe.
+- Keep comments minimal in `server.js`: explanations live in `ops/SERVER-NOTES.md`. The generated `@scout-pack` marker comments are required for reproducible inline packing. Edit the corresponding readable files and regenerate, as described in [server-source/README.md](server-source/README.md).
 - Check `db --stats` before adding indexes or caches; measure first.
 - `tests/server-space.test.mjs` fails once `server.js` reaches 985,000 bytes, leaving 15 KB to ship a fix.
 - Admin-only checks that need no secrets can run in the admin's browser, as the directory import validator
